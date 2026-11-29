@@ -218,3 +218,37 @@ jobs:
         # always runs this smoke test.
         if: steps.runtime-install.outputs.smoke_skipped != 'true'
         run: npm run test:runtime
+
+  rc5-prefix-socket:
+    name: DSH rc.5 prefix socket / Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DSH_VERSION: '0.2.2-rc.5'
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.checkout_ref || github.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Install real rc.5 socket runtime
+        run: |
+          set -euo pipefail
+          runtime="$RUNNER_TEMP/dsh-rc5-prefix-socket"
+          mkdir -p "$runtime"
+          printf '{"private":true}\n' > "$runtime/package.json"
+          npm install --prefix "$runtime" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund \
+            "@deepseek-ai/cordis@4.1.0" \
+            "@deepseek-ai/dsh-host-webserver@${DSH_VERSION}" \
+            "@deepseek-ai/dsh-client-connection@${DSH_VERSION}" \
+            "@deepseek-ai/dsh-credentials@${DSH_VERSION}"
+          echo "DSH_RUNTIME_ROOT=$runtime" >> "$GITHUB_ENV"
+      - name: Verify real prefix authentication and cleanup
+        run: node scripts/rc5-prefix-socket.mjs

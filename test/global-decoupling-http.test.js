@@ -45,7 +45,7 @@ async function createApp(t, disk) {
     if (!units.has(name)) units.set(name, { global: {}, records: {}, async loadAll() { return structuredClone({ global: this.global, tables: this.records }) }, async putRecord(table, key, value) { if (!this.records[table]) this.records[table] = {}; this.records[table][key] = structuredClone(value) }, async setGlobal(value) { if (name === 'all_usage_pricing' && failPricingSave) throw Object.assign(new Error('gd-http-injected-config-save'), { code: 'EIO' }); this.global = structuredClone(value) }, async close() {} })
     return units.get(name)
   }
-  const server = createServer((req, res) => { const handler = routes.get(new URL(req.url, 'http://localhost').pathname); if (!handler) { res.statusCode = 404; res.end(); return }; Promise.resolve().then(() => handler(req, res)).catch(error => { res.statusCode = 500; res.end(JSON.stringify({ message: error.message })) }) })
+  const server = createServer((req, res) => { const pathname = new URL(req.url, 'http://localhost').pathname; const handler = routes.get(pathname) ?? (pathname === '/api/all-usage' || pathname.startsWith('/api/all-usage/') ? routes.get('/api/all-usage') : undefined); if (!handler) { res.statusCode = 404; res.end(); return }; Promise.resolve().then(() => handler(req, res)).catch(error => { res.statusCode = 500; res.end(JSON.stringify({ message: error.message })) }) })
   server.listen(0, '127.0.0.1'); await once(server, 'listening')
   const url = 'http://127.0.0.1:' + server.address().port
   let closed = false

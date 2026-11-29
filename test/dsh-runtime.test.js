@@ -41,6 +41,7 @@ const RUNTIME_PROFILES = {
   '0.2.2-rc.1': { cordis: '4.1.0', loader: '1.1.0', timer: '1.2.0', settings: null, ledgerLayout: 'per-record' },
   // 0.2.2-rc.2 keeps that Cordis line and the abstract settings seam.
   '0.2.2-rc.2': { cordis: '4.1.0', loader: '1.1.0', timer: '1.2.0', settings: null, ledgerLayout: 'per-record' },
+  '0.2.2-rc.5': { cordis: '4.1.0', loader: '1.1.0', timer: '1.2.0', settings: null, ledgerLayout: 'per-record' },
 }
 // DSH 0.1.5 replaced the whole-unit JSON store with a per-record one: a legacy
 // runtime keeps one document per shard table (<storages>/all_usage_ledger_NN.json,
@@ -234,11 +235,11 @@ async function runRuntimeSmoke(runtime) {
     assert.equal(root.get('workspaceRegistry').constructor.name, 'WorkspaceRegistry')
     assert.equal(root.get('sessionQuery').constructor.name, 'SessionQueryEngine')
     assert.equal(webServer.constructor.name, 'WebServer')
-    // Every exact route the plugin owns, in one list. The count assertions below
-    // are derived from it, so adding a route can no longer leave a stale magic
-    // number behind: /api/all-usage/client-env did exactly that in v1.1.11.
-    const pluginPaths = ['/api/all-usage', '/api/all-usage/status', '/api/all-usage/query', '/api/all-usage/records', '/api/all-usage/pricing', '/api/all-usage/pricing/models', '/api/all-usage/pricing/sync', '/api/all-usage/pricing/holidays', '/api/all-usage/version', '/api/all-usage/icon', '/api/all-usage/balance', '/api/all-usage/alias', '/api/all-usage/client-env', '/api/all-usage/archive']
-    for (const path of pluginPaths) assert.equal(webServer.exact.has(path), true, 'real webServer must register ' + path)
+    // The plugin owns exactly one prefix route. An exact route would be matched
+    // before the host's /api admission route and reopen the remote-access bypass.
+    const pluginPrefix = '/api/all-usage'
+    assert.equal(webServer.prefixes.has(pluginPrefix), true, 'real webServer must register the usage prefix')
+    assert.equal(webServer.exact.has(pluginPrefix), false, 'the usage surface must not register an exact route')
     const eventHooksAfterLoad = {
       event: hookCount(root, 'session/event'),
       flush: hookCount(root, 'session/flush'),
@@ -326,12 +327,12 @@ async function runRuntimeSmoke(runtime) {
     assert.equal(typeof ledgerRow.usage[0].identityRef, 'number', 'each usage item must reference the shared identity')
     assert.equal(ledgerRow.usage[0].identity, undefined, 'the inline identity must not be written twice')
 
-    const exactBeforeDispose = webServer.exact.size
-    assert.ok(exactBeforeDispose >= pluginPaths.length)
+    const prefixesBeforeDispose = webServer.prefixes.size
+    assert.ok(prefixesBeforeDispose >= 1)
     await root.loader.remove(allUsageId)
     await root.loader.await()
-    assert.equal(webServer.exact.size, exactBeforeDispose - pluginPaths.length)
-    for (const path of pluginPaths) assert.equal(webServer.exact.has(path), false, 'dispose must remove ' + path)
+    assert.equal(webServer.prefixes.size, prefixesBeforeDispose - 1)
+    assert.equal(webServer.prefixes.has(pluginPrefix), false, 'dispose must remove the usage prefix')
     assert.equal(hookCount(root, 'session/event'), eventHooksAfterLoad.event - 1)
     assert.equal(hookCount(root, 'session/flush'), eventHooksAfterLoad.flush - 1)
     assert.equal(hookCount(root, 'session/disposed'), eventHooksAfterLoad.disposed - 1)

@@ -109,8 +109,9 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
 }
 
 async function call(app, path, request) {
-  const handler = app.routes.get(path)
+  const handler = app.routes.get(path) ?? app.routes.get('/api/all-usage')
   assert.equal(typeof handler, 'function', 'route should be registered: ' + path)
+  if (request.url === undefined || request.url === '/') request.url = path
   const result = makeResponse()
   await handler(request, result.res)
   return { status: result.res.statusCode, body: result.body(), json: () => JSON.parse(result.body()) }

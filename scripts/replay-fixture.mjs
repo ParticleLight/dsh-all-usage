@@ -80,7 +80,7 @@ function createHarness(fixture) {
 
 async function invoke(harness, url) {
   const pathname = new URL(url || '/', 'http://fixture.local').pathname
-  const handler = harness.routes.get(pathname)
+  const handler = harness.routes.get(pathname) ?? (pathname === '/api/all-usage' || pathname.startsWith('/api/all-usage/') ? harness.routes.get('/api/all-usage') : undefined)
   assert.equal(typeof handler, 'function', 'fixture route should be registered: ' + pathname)
   const response = makeResponse()
   await handler(makeRequest(url), response.res)

@@ -292,7 +292,7 @@ function createRouteHost({ reply = () => ({ ok: true, months: [], archived: 0, b
     },
   }
   registerRoutes(host)
-  return { calls, handler: routes.get('/api/all-usage/archive') }
+  return { calls, handler: routes.get('/api/all-usage') }
 }
 
 async function call(handler, request) {
