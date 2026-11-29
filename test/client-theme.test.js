@@ -33,7 +33,7 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
   selector: match[1].replace(/\s+/g, ' ').trim(),
   body: match[2],
 }))
-const isDarkRule = (rule) => rule.selector.includes('[data-ds-dark-theme]')
+const isDarkRule = (rule) => /(?:^|,\s*)body\[data-ds-dark-theme\](?:\s|$)/.test(rule.selector)
 const selectorParts = (rule) => rule.selector.split(',').map((part) => part.trim())
 
 const tokens = new Map()
@@ -115,6 +115,37 @@ const LIGHT_SERIES = {
   '--uh-donut-6': '#0d7b93',
 }
 
+// Light chart data colours deliberately match the unchanged dark palette.
+// The global light defaults remain separate for surfaces outside these charts.
+const CHART_LIGHT_SERIES = {
+  '--uh-series-total': '#f4c542',
+  '--uh-series-input': '#5aa9ff',
+  '--uh-series-cache-read': '#44d483',
+  '--uh-series-cache-write': '#d98bff',
+  '--uh-series-output': '#ff8c66',
+  '--uh-series-reasoning': '#aab4c4',
+  '--uh-series-other': '#b8c2cf',
+  '--uh-donut-1': '#0a84ff',
+  '--uh-donut-2': '#30d158',
+  '--uh-donut-3': '#bf5af2',
+  '--uh-donut-4': '#ff9f0a',
+  '--uh-donut-5': '#ff375f',
+  '--uh-donut-6': '#64d2ff',
+}
+const CHART_SURFACES = ['.uh-trend-panel', '.uh-donut-chart', '.uh-donut-tooltip', '.uh-trend-tooltip']
+const LIGHT_CHART_SCOPE = 'body:not([data-ds-dark-theme]) '
+const chartLightValues = (surface) => surfaceThemeTokens(LIGHT_CHART_SCOPE + surface, 'light')
+const ruleValues = (selector, property) => rules.filter((rule) => selectorParts(rule).includes(selector)).flatMap((rule) => declarations(rule.body, property))
+
+function settledAnimationOpacity(selector) {
+  const animations = ruleValues(selector, 'animation').filter((value) => /^uh-/.test(value))
+  assert.equal(animations.length, 1, selector + ' must identify one data-mark animation')
+  const name = animations[0].split(/\s+/)[0]
+  const frames = css.match(new RegExp('@keyframes\\s+' + name + '\\s*\\{\\s*from\\s*\\{[^}]*\\}\\s*to\\s*\\{([^}]*)\\}'))
+  assert.ok(frames, name + ' must have a settled to-frame')
+  return Number(declarations(frames[1], 'opacity').at(-1) || '1')
+}
+
 // The palette the panel shipped while it was dark-only: the split has to be a no-op
 // for a dark host, byte for byte.
 const DARK_TOKENS = {
@@ -182,6 +213,105 @@ test('keeps the series and donut palettes readable on both host backgrounds', ()
     assert.notEqual(dark, undefined, name + ' has no body[data-ds-dark-theme] override')
     const onDark = contrast(dark, '#111a27', name + ' on the dark sheet')
     assert.ok(onDark >= 4.5, name + ' reaches only ' + onDark.toFixed(2) + ':1 against #111a27 (needs >= 4.5:1): got ' + dark)
+  }
+})
+
+test('classifies the negated dark attribute as light-only chart CSS', () => {
+  const chartRules = rules.filter((rule) => selectorParts(rule).some((selector) => selector.startsWith(LIGHT_CHART_SCOPE)))
+  assert.ok(chartRules.length >= 2, 'the chart palette and small-tooltip text need light-only rules')
+  for (const rule of chartRules) assert.equal(isDarkRule(rule), false, rule.selector + ' is negated, so it must not pollute dark token values')
+  for (const rule of rules.filter((rule) => selectorParts(rule).some((selector) => selector.startsWith('body[data-ds-dark-theme] ')))) {
+    assert.equal(isDarkRule(rule), true, rule.selector + ' is a positive dark-theme rule')
+  }
+  for (const [name, value] of Object.entries(CHART_LIGHT_SERIES)) {
+    assert.ok(tokens.get(name).light.includes(value), name + ' must be read as a light declaration')
+    assert.ok(tokens.get(name).dark.includes(value), name + ' is intentionally shared with the dark palette')
+  }
+})
+
+test('limits the aligned light palette to all four real chart roots', () => {
+  const expectedSelectors = CHART_SURFACES.map((surface) => LIGHT_CHART_SCOPE + surface)
+  const paletteRules = rules.filter((rule) => selectorParts(rule).some((selector) => expectedSelectors.includes(selector)) && /--uh-series-/.test(rule.body))
+  assert.deepEqual([...new Set(paletteRules.flatMap(selectorParts))].sort(), [...expectedSelectors].sort(), 'the chart override must not leak to summary cards, generic roots or dark mode')
+  for (const surface of CHART_SURFACES) {
+    const actual = chartLightValues(surface)
+    assert.deepEqual([...actual.keys()].sort(), Object.keys(CHART_LIGHT_SERIES).sort(), surface + ' must declare the complete chart-only 13-token palette')
+    for (const [name, value] of Object.entries(CHART_LIGHT_SERIES)) assert.equal(actual.get(name), value, surface + ' ' + name + ' drifted from the approved aligned palette')
+  }
+})
+
+test('matches every local light chart colour to its current dark theme counterpart', () => {
+  for (const surface of CHART_SURFACES) {
+    for (const name of Object.keys(CHART_LIGHT_SERIES)) {
+      assert.equal(chartLightValues(surface).get(name), darkValue(name), surface + ' ' + name + ' must use the same data colour in both themes')
+    }
+  }
+})
+
+test('preserves the shared donut hover treatment and opaque settled animation', () => {
+  const selectors = ['.uh-donut-segment:hover', '.uh-donut-segment:focus-visible', '.uh-donut-segment.uh-active']
+  for (const selector of selectors) assert.equal(ruleValues(selector, 'filter').at(-1), 'brightness(1.12)', selector + ' hover treatment must remain unchanged')
+  assert.equal(settledAnimationOpacity('.uh-donut-segment'), 1, 'the shared donut animation must finish opaque')
+})
+
+test('preserves the shared trend opacity in declared settled and reduced-motion states', () => {
+  assert.equal(Number(ruleValues('.uh-trend-line', 'opacity').at(-1)), 0.22, 'the shared base stroke opacity must remain unchanged')
+  const drawValues = ruleValues('.uh-trend-line-draw', 'opacity')
+  assert.equal(parseFloat(drawValues.find((value) => !value.includes('!important'))), 0.96, 'the declared draw stroke opacity must remain unchanged')
+  assert.equal(settledAnimationOpacity('.uh-trend-line-draw'), 1, 'the shared trend animation must finish opaque')
+  assert.equal(drawValues.at(-1), '1 !important', 'reduced motion must keep the completed stroke opaque')
+})
+
+test('keeps actual tooltip text on the host label colour while its dots use the chart series', () => {
+  const rows = outsideCss.match(/visible\.map\(\(key\) => React\.createElement\('div', \{ key, className: 'uh-trend-tooltip-row'[\s\S]*?\r?\n\s*\)\),/)
+  const palette = outsideCss.match(/const TREND_COLORS = (\{[^\r\n]+\})/)
+  const fallback = outsideCss.match(/const TREND_FALLBACK_COLOR = ('[^']+')/)
+  assert.ok(rows && palette && fallback, 'read the real tooltip row and chart palette expressions')
+  const colours = new Function('return (' + palette[1] + ')')()
+  const fallbackColour = new Function('return (' + fallback[1] + ')')()
+  const React = { createElement: (type, props, ...children) => ({ type, props, children }) }
+  const rendered = new Function('React', 'visible', 'colors', 'TREND_FALLBACK_COLOR', 'tooltipRow', 'language', 'trendSeriesLabel', 'fmtCompact', 'trendSeriesValue', 'return (' + rows[0].slice(0, -1) + ')')(React, Object.keys(colours), colours, fallbackColour, {}, 'en', (key) => key, String, () => 1)
+  assert.equal(rendered.length, 6, 'the real tooltip must expose all six selectable trend series')
+  for (const row of rendered) {
+    const dot = row.children.find((child) => child.props.className === 'uh-trend-dot')
+    assert.equal(dot.props.style.background, colours[row.props.key], row.props.key + ' keeps the lighter series dot')
+    for (const className of ['uh-trend-tooltip-label', 'uh-trend-tooltip-value']) {
+      const child = row.children.find((element) => element.props.className === className)
+      assert.ok(child, 'the real tooltip row must render ' + className)
+      const colour = child.props.style?.color || ruleValues(LIGHT_CHART_SCOPE + '.' + className, 'color').at(-1)
+      assert.equal(colour, 'var(--dsw-alias-label-primary)', className + ' must override inherited graph colour with the host text colour in light mode')
+    }
+  }
+})
+
+test('aligns the two card greens with dark mode while keeping figure typography small text and global greens intact', () => {
+  const cardRoots = ['.uh-ios-summary-meta-cost', '.uh-ios-metric-rate']
+  const expectedSelectors = cardRoots.map((surface) => LIGHT_CHART_SCOPE + surface)
+  const green = darkValue('--uh-donut-2')
+  const greenRules = rules.filter((rule) => !/--uh-series-/.test(rule.body) && declarations(rule.body, '--uh-donut-2').includes(green))
+  assert.deepEqual([...new Set(greenRules.flatMap(selectorParts))].sort(), [...expectedSelectors].sort(), 'the aligned card green override must stay inside the two light-only card roots')
+  for (const surface of cardRoots) {
+    const actual = surfaceThemeTokens(LIGHT_CHART_SCOPE + surface, 'light')
+    assert.deepEqual([...actual], [['--uh-donut-2', green]], surface + ' may only override its local figure green')
+    assert.equal(actual.get('--uh-donut-2'), darkValue('--uh-donut-2'), surface + ' must match the dark-theme green')
+  }
+  for (const [selector, textSelector, size] of [
+    ['.uh-ios-summary-meta-cost .uh-ios-summary-meta-value', '.uh-ios-summary-meta-value', '24px'],
+    ['.uh-ios-metric-rate-value', '.uh-ios-metric-rate-value', '20px'],
+  ]) {
+    assert.equal(ruleValues(selector, 'color').at(-1), 'var(--uh-donut-2)', selector + ' must resolve the card-local green')
+    assert.equal(ruleValues(textSelector, 'font-size').at(-1), size, textSelector + ' must retain its approved large figure size')
+    assert.ok(Number(ruleValues(textSelector, 'font-weight').at(-1)) >= 700, textSelector + ' must retain its existing bold weight')
+  }
+  for (const selector of ['.uh-ios-summary-meta-label', '.uh-ios-summary-meta-caption', '.uh-ios-metric-label', '.uh-ios-metric-rate-detail']) {
+    assert.equal(ruleValues(selector, 'color').at(-1), 'var(--dsw-alias-label-secondary)', selector + ' small text must keep the host label colour')
+  }
+  for (const [theme, background, expected] of [['light', '#ffffff', '#1a7a3c'], ['dark', '#111a27', '#30d158']]) {
+    for (const surface of ['.uh-panel-page', '.uh-side-dialog']) {
+      const colour = surfaceThemeTokens(surface, theme).get('--uh-donut-2')
+      assert.equal(colour, expected, theme + ' ' + surface + ' must keep its existing global green')
+      assert.ok(contrast(colour, background, 'the global text green') >= 4.5, theme + ' global text green must remain above 4.5:1')
+    }
   }
 })
 

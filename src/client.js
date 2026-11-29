@@ -2931,6 +2931,26 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
   --uh-scrollbar-track-border:#363a40;
   --uh-workspace-lightness:55%;
 }
+/* Use the dark-theme data palette on light charts as well. */
+body:not([data-ds-dark-theme]) .uh-trend-panel, body:not([data-ds-dark-theme]) .uh-donut-chart, body:not([data-ds-dark-theme]) .uh-donut-tooltip, body:not([data-ds-dark-theme]) .uh-trend-tooltip {
+  --uh-series-total:#f4c542;
+  --uh-series-input:#5aa9ff;
+  --uh-series-cache-read:#44d483;
+  --uh-series-cache-write:#d98bff;
+  --uh-series-output:#ff8c66;
+  --uh-series-reasoning:#aab4c4;
+  --uh-series-other:#b8c2cf;
+  --uh-donut-1:#0a84ff;
+  --uh-donut-2:#30d158;
+  --uh-donut-3:#bf5af2;
+  --uh-donut-4:#ff9f0a;
+  --uh-donut-5:#ff375f;
+  --uh-donut-6:#64d2ff;
+}
+/* Match the cost and cache-rate accents to the same dark-theme green. */
+body:not([data-ds-dark-theme]) .uh-ios-summary-meta-cost, body:not([data-ds-dark-theme]) .uh-ios-metric-rate { --uh-donut-2:#30d158; }
+/* Small tooltip text stays legible while its dots retain the lighter series colours. */
+body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-theme]) .uh-trend-tooltip-value { color:var(--dsw-alias-label-primary); }
 .uh-page { display:flex; flex-direction:column; gap:14px; padding:2px 2px 28px; font-family:inherit; }
 .uh-head { position:relative; z-index:20; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .uh-title { margin:0; font-size:15px; font-weight:600; color:var(--dsw-alias-label-primary); }
