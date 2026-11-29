@@ -48,6 +48,8 @@ test('ships a minified client bundle with the expected module contract', () => {
   // A stale lib/client.js would otherwise ship a trend chart without the bar view.
   assert.ok(bundle.includes('uh-trend-bar'), 'the built bundle must carry the bar marks')
   assert.ok(bundle.includes('uh-gh'), 'the built bundle must carry the GitHub star button')
+  assert.ok(bundle.includes('dsh-all-usage.display-location'), 'the bundle must carry the persisted display-location preference')
+  assert.ok(bundle.includes('uh-location-options'), 'the bundle must carry the display-location menu')
   assert.ok(localeBytes > 100000, 'the six dictionaries are inlined, so they must weigh something')
   assert.ok(Buffer.byteLength(bundle) - embeddedIconBytes - localeBytes < Buffer.byteLength(source) * 0.7, 'everything the bundle adds beyond the dictionaries must be minified')
   assert.ok(bundle.includes('"{count} models"'), 'the bundle must carry the translated dictionaries, not their keys only')

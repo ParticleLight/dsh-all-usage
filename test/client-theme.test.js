@@ -52,6 +52,23 @@ const darkValue = (name) => {
   return entry.dark[entry.dark.length - 1]
 }
 
+// Each root paints outside the others too (the tooltips can be portalled). Read
+// the declarations that actually match that root, rather than accepting a token
+// because it exists on an unrelated surface or a child such as .uh-panel.
+const PAINTED_SURFACES = ['.uh-side-modal', '.uh-side-dialog', '.uh-panel-page', '.uh-panel', '.uh-tip', '.uh-donut-tooltip', '.uh-trend-tooltip']
+
+function surfaceThemeTokens(surface, theme) {
+  const selector = (theme === 'dark' ? 'body[data-ds-dark-theme] ' : '') + surface
+  const values = new Map()
+  for (const rule of rules) {
+    if (!selectorParts(rule).includes(selector)) continue
+    for (const match of rule.body.matchAll(/(--uh-[a-z0-9-]+)\s*:\s*([^;]+)/gi)) {
+      values.set(match[1].toLowerCase(), match[2].replace(/\s+/g, ' ').trim())
+    }
+  }
+  return values
+}
+
 function declarations(body, property) {
   return body
     .split(';')
@@ -126,10 +143,6 @@ const DARK_ONLY_LITERALS = ['#f4c542', '#5aa9ff', '#44d483', '#d98bff', '#ff8c66
 const withoutTokenDeclarations = source.replace(/--uh-[a-z0-9-]+\s*:\s*[^;'"]*/gi, '')
 
 test('declares every theme token for the light sheet and repeats it for the dark one', () => {
-  const surfaces = ['.uh-side-modal', '.uh-side-dialog', '.uh-panel', '.uh-tip', '.uh-donut-tooltip', '.uh-trend-tooltip']
-  const lightSelectors = rules.filter((rule) => !isDarkRule(rule) && /--uh-/.test(rule.body)).flatMap(selectorParts)
-  const missingSurfaces = surfaces.filter((surface) => !lightSelectors.includes(surface))
-  assert.equal(missingSurfaces.length, 0, 'the light token defaults must be declared on every painted surface, otherwise that surface keeps inheriting the dark palette: ' + missingSurfaces.join(', '))
   assert.ok(tokenNames.length >= 18, 'the --uh-* token layer is missing (' + tokenNames.length + ' tokens found): the light sheet keeps painting hard-coded dark data colours')
   const missingLight = tokenNames.filter((name) => tokens.get(name).light.length === 0)
   assert.equal(missingLight.length, 0, 'these tokens only exist under body[data-ds-dark-theme], so a light host resolves nothing and falls back to the dark literal: ' + missingLight.join(', '))
@@ -143,6 +156,19 @@ test('declares every theme token for the light sheet and repeats it for the dark
   const missingScalars = scalars.filter((name) => !tokens.has(name))
   assert.equal(missingScalars.length, 0, 'these non-series tokens are missing from the theme layer: ' + missingScalars.join(', '))
 })
+
+for (const [theme, expectedValue] of [['light', lightValue], ['dark', darkValue]]) {
+  test('applies every ' + theme + ' theme token to each independent painted surface', () => {
+    for (const surface of PAINTED_SURFACES) {
+      const actual = surfaceThemeTokens(surface, theme)
+      for (const name of tokenNames) {
+        const label = theme + ' ' + surface + ' ' + name
+        assert.ok(actual.has(name), label + ' has no matching declaration; tokens on an unrelated surface or a nested .uh-panel do not theme this root')
+        assert.equal(actual.get(name), expectedValue(name), label + ' differs from the shared theme palette')
+      }
+    }
+  })
+}
 
 test('keeps the series and donut palettes readable on both host backgrounds', () => {
   const names = tokenNames.filter((name) => /^--uh-(series-[a-z-]+|donut-[1-6])$/.test(name))

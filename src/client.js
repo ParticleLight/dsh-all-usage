@@ -339,6 +339,7 @@ window.__ModuleLoader__.load({
       wallet: { path: 'M4 7.5A2.5 2.5 0 0 1 6.5 5H18v14H6.5A2.5 2.5 0 0 1 4 16.5zM4 8h14M14 13h.01' },
       clock: { path: 'M12 6v6l4 2M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0z' },
       folder: { path: 'M3.5 7.5h6l2 2h9v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z' },
+      panel: { path: 'M4 5h16v14H4zM10 5v14' },
       language: { path: 'M4 12h16M12 4c2.1 2.2 3.2 4.9 3.2 8S14.1 17.8 12 20M12 4C9.9 6.2 8.8 8.9 8.8 12s1.1 5.8 3.2 8', circle: { cx: 12, cy: 12, r: 8 } },
       chevron: { path: 'M7 10l5 5 5-5' },
       check: { path: 'M5 12.5l4.2 4.1L19 7.3' },
@@ -2880,7 +2881,7 @@ window.__ModuleLoader__.load({
    SVG presentation attributes - the call sites move those into style. The sheet
    itself (the modal scrim) needs the tokens as well, because custom properties only
    inherit downwards and .uh-side-modal is the parent of .uh-side-dialog. */
-.uh-side-modal, .uh-side-dialog, .uh-panel, .uh-tip, .uh-donut-tooltip, .uh-trend-tooltip {
+.uh-side-modal, .uh-side-dialog, .uh-panel-page, .uh-panel, .uh-tip, .uh-donut-tooltip, .uh-trend-tooltip {
   --uh-series-total:#8a5a00;
   --uh-series-input:#0b5cad;
   --uh-series-cache-read:#17703a;
@@ -2905,7 +2906,7 @@ window.__ModuleLoader__.load({
   --uh-scrollbar-track-border:transparent;
   --uh-workspace-lightness:42%;
 }
-body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialog, body[data-ds-dark-theme] .uh-panel, body[data-ds-dark-theme] .uh-tip, body[data-ds-dark-theme] .uh-donut-tooltip, body[data-ds-dark-theme] .uh-trend-tooltip {
+body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialog, body[data-ds-dark-theme] .uh-panel-page, body[data-ds-dark-theme] .uh-panel, body[data-ds-dark-theme] .uh-tip, body[data-ds-dark-theme] .uh-donut-tooltip, body[data-ds-dark-theme] .uh-trend-tooltip {
   --uh-series-total:#f4c542;
   --uh-series-input:#5aa9ff;
   --uh-series-cache-read:#44d483;
@@ -2950,28 +2951,31 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
 /* When the toolbar wraps, the action row lands on a line of its own; without this the
    row starts at the left edge and the buttons look detached from the right side. */
 .uh-head > .uh-actions { margin-left:auto; }
-.uh-language-menu, .uh-filter-menu { position:relative; z-index:12; }
+.uh-language-menu, .uh-filter-menu, .uh-location-menu { position:relative; z-index:12; }
 .uh-filter-menu { flex:0 1 auto; min-width:0; }
 .uh-filter-workspace { width:180px; }
 .uh-filter-provider { width:180px; }
 .uh-filter-model { width:260px; }
 .uh-filter-menu.uh-open { z-index:14; }
-.uh-language-trigger { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:4px 9px 4px 10px; border:1px solid transparent; border-radius:15px; background:color-mix(in srgb, var(--dsw-alias-label-primary) 7%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; font-weight:600; line-height:1; cursor:pointer; transition:border-color .15s ease, background-color .15s ease, transform .1s ease; }
+.uh-language-trigger, .uh-location-trigger { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:4px 9px 4px 10px; border:1px solid transparent; border-radius:15px; background:color-mix(in srgb, var(--dsw-alias-label-primary) 7%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; font-weight:600; line-height:1; cursor:pointer; transition:border-color .15s ease, background-color .15s ease, transform .1s ease; }
 .uh-filter-trigger { width:100%; min-width:0; justify-content:flex-start; }
-.uh-language-trigger:hover, .uh-language-trigger.uh-open { border-color:color-mix(in srgb, var(--dsw-alias-brand-primary) 58%, var(--dsw-alias-border-l2)); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, var(--dsw-alias-bg-layer-1)); }
-.uh-language-trigger:active { transform:scale(.96); }
+.uh-language-trigger:hover, .uh-language-trigger.uh-open, .uh-location-trigger:hover, .uh-location-trigger.uh-open { border-color:color-mix(in srgb, var(--dsw-alias-brand-primary) 58%, var(--dsw-alias-border-l2)); background:color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, var(--dsw-alias-bg-layer-1)); }
+.uh-language-trigger:active, .uh-location-trigger:active { transform:scale(.96); }
 .uh-language-label { min-width:26px; text-align:left; }
+.uh-location-label { text-align:left; white-space:nowrap; }
 .uh-filter-label { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
-.uh-language-caret { color:var(--dsw-alias-label-secondary); transition:transform .18s ease; }
-.uh-language-trigger.uh-open .uh-language-caret { transform:rotate(180deg); }
-.uh-language-menu.uh-open { z-index:30; }
-.uh-language-options { position:absolute; top:calc(100% + 7px); right:0; min-width:142px; max-height:min(320px, calc(100vh - 140px)); overflow-y:auto; padding:5px; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-layer-1); box-shadow:0 14px 28px color-mix(in srgb, #000 24%, transparent); animation:uh-menu-in .16s ease both; }
+.uh-language-caret, .uh-location-caret { color:var(--dsw-alias-label-secondary); transition:transform .18s ease; }
+.uh-language-trigger.uh-open .uh-language-caret, .uh-location-trigger.uh-open .uh-location-caret { transform:rotate(180deg); }
+.uh-language-menu.uh-open, .uh-location-menu.uh-open { z-index:30; }
+.uh-language-options, .uh-location-options { position:absolute; top:calc(100% + 7px); right:0; min-width:142px; max-height:min(320px, calc(100vh - 140px)); overflow-y:auto; padding:5px; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-layer-1); box-shadow:0 14px 28px color-mix(in srgb, #000 24%, transparent); animation:uh-menu-in .16s ease both; }
+.uh-location-options { min-width:min(176px, var(--uh-location-max-width, calc(100vw - 16px))); max-width:var(--uh-location-max-width, calc(100vw - 16px)); box-sizing:border-box; overflow-wrap:anywhere; }
 .uh-filter-options { left:0; right:auto; min-width:100%; max-width:300px; }
-.uh-language-option { display:flex; align-items:center; gap:8px; width:100%; min-height:32px; padding:6px 8px; border:0; border-radius:8px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; text-align:left; cursor:pointer; transition:background-color .14s ease, color .14s ease; }
+.uh-language-option, .uh-location-option { display:flex; align-items:center; gap:8px; width:100%; min-height:32px; padding:6px 8px; border:0; border-radius:8px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; text-align:left; cursor:pointer; transition:background-color .14s ease, color .14s ease; }
 .uh-filter-option-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.uh-language-option:hover, .uh-language-option:focus-visible { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-layer-2)); outline:0; }
-.uh-language-option.uh-on { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 19%, var(--dsw-alias-bg-layer-2)); color:var(--dsw-alias-label-primary); font-weight:600; }
-.uh-language-option-check { margin-left:auto; color:var(--dsw-alias-brand-primary); }
+.uh-language-option:hover, .uh-language-option:focus-visible, .uh-location-option:hover, .uh-location-option:focus-visible { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-layer-2)); outline:0; }
+.uh-location-trigger:focus-visible, .uh-location-option:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:-2px; }
+.uh-language-option.uh-on, .uh-location-option.uh-on { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 19%, var(--dsw-alias-bg-layer-2)); color:var(--dsw-alias-label-primary); font-weight:600; }
+.uh-language-option-check, .uh-location-option-check { margin-left:auto; color:var(--dsw-alias-brand-primary); }
 /* Provider and model lists grow with the ledger; the menu scrolls inside itself
    instead of running past the bottom of the window. */
 .uh-filter-options { max-height:min(60vh, 420px); overflow-y:auto; overscroll-behavior:contain; }
@@ -3349,6 +3353,11 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
 @media (max-width: 640px) { .uh-side-modal { padding:0; } .uh-side-dialog { border-radius:0; border:0; padding:14px; } }
 /* iOS-style dashboard: grouped surfaces, tactile controls, and an elevated sheet. */
 .uh-page { gap:18px; max-width:1160px; margin:0 auto; padding:12px 2px 34px; font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif; }
+/* Left-panel surface: the frame hands the main column a flex box with min-height:0,
+   so the page itself scrolls and keeps the window title-bar clearance. */
+.uh-panel-page { display:flex; flex-direction:column; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:calc(28px + var(--dsh-frame-top-clearance, 0px)) 28px 24px; }
+.uh-panel-page .uh-page { width:100%; padding-top:0; }
+@media (max-width: 760px) { .uh-panel-page { padding:calc(20px + var(--dsh-frame-top-clearance, 0px)) 16px 20px; } }
 /* The toolbar is a rounded card of its own: as a full-bleed rectangle with a hard bottom
    border it read as a square white block sitting inside the rounded sheet. */
 .uh-head { position:sticky; top:16px; z-index:20; margin:0 -2px; padding:14px 12px; border:0; border-radius:18px; background:linear-gradient(color-mix(in srgb, var(--dsw-alias-bg-base) 88%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 88%, transparent)), var(--dsw-alias-bg-layer-1, #1a1c20); box-shadow:0 1px 2px rgba(0,0,0,.06), 0 12px 26px -18px rgba(0,0,0,.32); }
@@ -3498,8 +3507,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
 @keyframes uh-menu-in { from { opacity:0; transform:translateY(-4px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
 @keyframes uh-tip-in { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion: reduce) {
-  .uh-cell, .uh-card, .uh-ios-metric, .uh-barfill, .uh-anim-panel, .uh-trend-panel, .uh-trend-line-draw, .uh-trend-area, .uh-trend-point, .uh-trend-spinner, .uh-donut-segment, .uh-records-panel, .uh-record-detail, .uh-tip, .uh-language-options { animation:none !important; stroke-dashoffset:0 !important; opacity:1 !important; }
-  .uh-card, .uh-cell, .uh-ios-metric-fill, .uh-barfill, .uh-fill, .uh-refresh, .uh-chip, .uh-row, .uh-tip-row, .uh-trend-tooltip, .uh-language-trigger, .uh-language-caret, .uh-language-option { transition:none !important; }
+  .uh-cell, .uh-card, .uh-ios-metric, .uh-barfill, .uh-anim-panel, .uh-trend-panel, .uh-trend-line-draw, .uh-trend-area, .uh-trend-point, .uh-trend-spinner, .uh-donut-segment, .uh-records-panel, .uh-record-detail, .uh-tip, .uh-language-options, .uh-location-options { animation:none !important; stroke-dashoffset:0 !important; opacity:1 !important; }
+  .uh-card, .uh-cell, .uh-ios-metric-fill, .uh-barfill, .uh-fill, .uh-refresh, .uh-chip, .uh-row, .uh-tip-row, .uh-trend-tooltip, .uh-language-trigger, .uh-language-caret, .uh-language-option, .uh-location-trigger, .uh-location-caret, .uh-location-option { transition:none !important; }
 }
 `
     const cssTagId = "dsh-all-usage/styles.css"
@@ -3795,6 +3804,184 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         window.localStorage.setItem(LANGUAGE_CHOSEN_KEY, '1')
       } catch (_) {}
     }
+    // Language belongs to the panel, not to one surface. When the reader shows the
+    // entry in both the sidebar foot and the left panel, a choice in either place
+    // must move both copies; otherwise the two pages would disagree until reload.
+    let currentLanguageCache = null
+    const languageListeners = new Set()
+    function currentLanguage() {
+      if (currentLanguageCache === null) currentLanguageCache = storedLanguage()
+      return currentLanguageCache
+    }
+    function subscribeLanguage(listener) {
+      languageListeners.add(listener)
+      return () => { languageListeners.delete(listener) }
+    }
+    function useUsageLanguage() {
+      const [language, setLanguage] = React.useState(currentLanguage)
+      React.useEffect(() => {
+        const sync = () => setLanguage(currentLanguage())
+        const unsubscribe = subscribeLanguage(sync)
+        sync()
+        return unsubscribe
+      }, [])
+      const changeLanguage = (next) => {
+        const value = normalizeLanguage(next) ?? 'zh'
+        persistLanguage(value)
+        if (value === currentLanguageCache) return
+        currentLanguageCache = value
+        for (const listener of [...languageListeners]) listener(value)
+      }
+      return [language, changeLanguage]
+    }
+
+    // The entry's home is a preference, not a mount-time decision: the toolbar can
+    // move it while both surfaces are live. 'footer' is the historical placement and
+    // stays the default so an existing install does not move on upgrade.
+    const DISPLAY_LOCATION_KEY = 'dsh-all-usage.display-location'
+    const DISPLAY_LOCATION_IDS = ['footer', 'panel', 'both']
+    let displayLocationCache = null
+    const displayLocationListeners = new Set()
+    function normalizeDisplayLocation(value) {
+      return DISPLAY_LOCATION_IDS.includes(value) ? value : 'footer'
+    }
+    function currentDisplayLocation() {
+      if (displayLocationCache === null) {
+        let stored = null
+        try { stored = window.localStorage.getItem(DISPLAY_LOCATION_KEY) } catch (_) {}
+        displayLocationCache = normalizeDisplayLocation(stored)
+      }
+      return displayLocationCache
+    }
+    function subscribeDisplayLocation(listener) {
+      displayLocationListeners.add(listener)
+      return () => { displayLocationListeners.delete(listener) }
+    }
+    function setDisplayLocation(next) {
+      const value = normalizeDisplayLocation(next)
+      try { window.localStorage.setItem(DISPLAY_LOCATION_KEY, value) } catch (_) {}
+      if (value === displayLocationCache) return
+      displayLocationCache = value
+      for (const listener of [...displayLocationListeners]) listener(value)
+    }
+    function useDisplayLocation() {
+      const [location, setLocation] = React.useState(currentDisplayLocation)
+      React.useEffect(() => {
+        const unsubscribe = subscribeDisplayLocation(setLocation)
+        // Catch a choice made after render but before this subscription mounted.
+        setLocation(currentDisplayLocation())
+        return unsubscribe
+      }, [])
+      return location
+    }
+    // Keep placement controls independent from snapshot polling and data filters.
+    function UsageLocationMenu(props) {
+      const tr = (zh, en) => pick(props.language, zh, en)
+      const location = normalizeDisplayLocation(props.location)
+      const menuRef = React.useRef(null)
+      const triggerRef = React.useRef(null)
+      const close = (restoreFocus) => {
+        props.onOpenChange(false)
+        if (restoreFocus && triggerRef.current !== null) triggerRef.current.focus()
+      }
+      React.useEffect(() => {
+        if (!props.open || menuRef.current === null || typeof document === 'undefined') return undefined
+        const root = menuRef.current
+        const menu = root.querySelector('[role="menu"]')
+        const position = () => {
+          if (menu === null) return
+          let left = 8, right = document.documentElement.clientWidth - 8
+          // A scrollbar or a docked host panel can clip a viewport-safe menu.
+          for (let parent = root.parentElement; parent !== null; parent = parent.parentElement) {
+            if (!/^(auto|scroll|hidden|clip)$/.test(window.getComputedStyle(parent).overflowX)) continue
+            const rect = parent.getBoundingClientRect()
+            const edge = rect.left + parent.clientLeft
+            left = Math.max(left, edge + 8)
+            right = Math.min(right, edge + parent.clientWidth - 8)
+          }
+          menu.style.setProperty('--uh-location-max-width', Math.max(0, right - left) + 'px')
+          const anchorRight = root.getBoundingClientRect().right
+          const width = menu.offsetWidth
+          const menuLeft = Math.max(left, Math.min(anchorRight - width, right - width))
+          menu.style.right = (anchorRight - width - menuLeft) + 'px'
+        }
+        const outside = (event) => { if (!root.contains(event.target)) props.onOpenChange(false) }
+        position()
+        const selected = root.querySelector('[aria-checked="true"]')
+        if (selected !== null) selected.focus()
+        document.addEventListener('pointerdown', outside)
+        window.addEventListener('resize', position)
+        document.addEventListener('scroll', position, true)
+        return () => {
+          document.removeEventListener('pointerdown', outside)
+          window.removeEventListener('resize', position)
+          document.removeEventListener('scroll', position, true)
+        }
+      }, [props.open, props.language])
+      const onKeyDown = (event) => {
+        if (!props.open) {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            props.onOpenChange(true)
+          }
+          return
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          close(true)
+        } else if (event.key === 'Tab') {
+          // Let the browser move from the trigger to its natural next/previous stop.
+          close(true)
+        } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+          event.preventDefault()
+          const items = Array.from(menuRef.current.querySelectorAll('[role="menuitemradio"]'))
+          const index = items.indexOf(document.activeElement)
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+            : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+          if (items[next] !== undefined) items[next].focus()
+        }
+      }
+      return React.createElement('div', {
+        className: 'uh-location-menu' + (props.open ? ' uh-open' : ''),
+        ref: menuRef,
+        onKeyDown,
+        onBlur: (event) => {
+          if (props.open && event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) close(false)
+        },
+      },
+        React.createElement('button', {
+          type: 'button',
+          ref: triggerRef,
+          className: 'uh-location-trigger' + (props.open ? ' uh-open' : ''),
+          title: tr('选择用量统计的显示位置', 'Choose where Usage Statistics appears'),
+          'aria-label': tr('显示位置', 'Display Location'),
+          'aria-haspopup': 'menu',
+          'aria-expanded': props.open,
+          onClick: () => props.onOpenChange(!props.open),
+        },
+          React.createElement(LineIcon, { name: 'panel', size: 14 }),
+          React.createElement('span', { className: 'uh-location-label' }, tr('显示位置', 'Display Location')),
+          React.createElement(LineIcon, { name: 'chevron', size: 13, className: 'uh-location-caret' }),
+        ),
+        props.open ? React.createElement('div', { className: 'uh-location-options', role: 'menu', 'aria-label': tr('显示位置', 'Display Location') },
+          DISPLAY_LOCATION_IDS.map((id) => React.createElement('button', {
+            key: id,
+            type: 'button',
+            role: 'menuitemradio',
+            tabIndex: -1,
+            'aria-checked': location === id,
+            className: 'uh-location-option' + (location === id ? ' uh-on' : ''),
+            onClick: () => { props.onChange(id); close(true) },
+          },
+            React.createElement(LineIcon, { name: id === 'footer' ? 'list' : id === 'panel' ? 'panel' : 'chart', size: 14 }),
+            React.createElement('span', {}, id === 'footer' ? tr('底侧边栏', 'Bottom Sidebar') : id === 'panel' ? tr('左侧边栏', 'Left Sidebar') : tr('均显示', 'Show in Both')),
+            location === id ? React.createElement(LineIcon, { name: 'check', size: 14, className: 'uh-location-option-check' }) : null,
+          )),
+        ) : null,
+      )
+    }
+
     const USAGE_UI_STATE_KEY = 'dsh-all-usage.ui-state'
     function storedUsageUiState() {
       try {
@@ -3923,6 +4110,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       }
       const [languageMenuOpen, setLanguageMenuOpen] = React.useState(false)
       const languageMenuRef = React.useRef(null)
+      const [locationMenuOpen, setLocationMenuOpen] = React.useState(false)
       const recordsPanelRef = React.useRef(null)
       const lifecycleRef = React.useRef(null)
       if (lifecycleRef.current === null) lifecycleRef.current = createLifecycleGate()
@@ -3975,6 +4163,11 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       React.useEffect(() => { refreshPricingPanelRef.current = refreshOpenPricing })
       const setLanguage = (next) => { if (typeof props.onLanguageChange === 'function') props.onLanguageChange(normalizeLanguage(next) ?? 'zh') }
       const chooseLanguage = (next) => { setLanguage(next); setLanguageMenuOpen(false) }
+      const displayLocation = normalizeDisplayLocation(props.displayLocation)
+      const chooseLocation = (next) => {
+        if (typeof props.onDisplayLocationChange === 'function') props.onDisplayLocationChange(normalizeDisplayLocation(next))
+        setLocationMenuOpen(false)
+      }
       React.useEffect(() => { persistUsageUiState({ detailView }) }, [detailView])
       React.useEffect(() => { persistUsageUiState({ modelView }) }, [modelView])
       React.useEffect(() => { if (range !== 'custom') persistUsageUiState({ range }) }, [range])
@@ -4163,11 +4356,11 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
 
       React.useEffect(() => {
         if (!languageMenuOpen || typeof document === 'undefined') return undefined
-        const closeLanguageMenu = (event) => {
+        const closeMenus = (event) => {
           if (languageMenuRef.current && !languageMenuRef.current.contains(event.target)) setLanguageMenuOpen(false)
         }
-        document.addEventListener('pointerdown', closeLanguageMenu)
-        return () => document.removeEventListener('pointerdown', closeLanguageMenu)
+        document.addEventListener('pointerdown', closeMenus)
+        return () => document.removeEventListener('pointerdown', closeMenus)
       }, [languageMenuOpen])
 
       React.useEffect(() => {
@@ -5823,6 +6016,13 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
               disabled: archiveBusy || pricingSaving || pricingSyncing || pricingSyncSaving,
               onClick: () => { if (archiveOpen) closeArchivePanel(); else openArchivePanel() },
             }, React.createElement(LineIcon, { name: 'cache', size: 14 }), tr('数据维护', 'Maintenance')),
+            React.createElement(UsageLocationMenu, {
+              language,
+              location: displayLocation,
+              open: locationMenuOpen,
+              onOpenChange: (open) => { setLocationMenuOpen(open); if (open) setLanguageMenuOpen(false) },
+              onChange: chooseLocation,
+            }),
             React.createElement('div', {
               className: 'uh-language-menu' + (languageMenuOpen ? ' uh-open' : ''),
               ref: languageMenuRef,
@@ -5835,7 +6035,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
                 'aria-label': tr('界面语言', 'Interface language'),
                 'aria-haspopup': 'menu',
                 'aria-expanded': languageMenuOpen,
-                onClick: () => setLanguageMenuOpen((open) => !open),
+                onClick: () => { setLanguageMenuOpen((open) => !open); setLocationMenuOpen(false) },
               },
                 React.createElement(LineIcon, { name: 'language', size: 14 }),
                 React.createElement('span', { className: 'uh-language-label' }, LANGUAGE_LABELS.get(language)),
@@ -6043,7 +6243,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
     function UsageSidebarEntry(props) {
       const [open, setOpen] = React.useState(false)
       const [dashboardResetKey, setDashboardResetKey] = React.useState(0)
-      const [language, setLanguage] = React.useState(storedLanguage)
+      const [language, changeLanguage] = useUsageLanguage()
+      const displayLocation = useDisplayLocation()
       const tr = (zh, en) => pick(language, zh, en)
       // The sheet, its grabber strip and its close button all start below the
       // caption strip the desktop client keeps for its own window buttons.
@@ -6056,11 +6257,6 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           React.createElement('button', { type: 'button', className: 'uh-refresh', onClick: () => setOpen(false) }, React.createElement(LineIcon, { name: 'close', size: 14 }), tr('关闭', 'Close')),
         ),
       )
-      const changeLanguage = (next) => {
-        const value = normalizeLanguage(next) ?? 'zh'
-        setLanguage(value)
-        persistLanguage(value)
-      }
       React.useEffect(() => {
         if (!open) return undefined
         uhReportClientEnv()
@@ -6087,7 +6283,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
             React.createElement('div', { className: 'uh-side-dialog-head' },
               React.createElement('button', { className: 'uh-refresh uh-close-button', type: 'button', title: tr('关闭用量统计', 'Close Usage Statistics'), 'aria-label': tr('关闭用量统计', 'Close Usage Statistics'), onClick: () => setOpen(false) }, React.createElement(LineIcon, { name: 'close', size: 18 })),
             ),
-            React.createElement(UsageDashboardBoundary, { resetKey: dashboardResetKey, fallback: dashboardFallback }, React.createElement(UsagePage, { timerCtx: props.timerCtx, language, onLanguageChange: changeLanguage })),
+            React.createElement(UsageDashboardBoundary, { resetKey: dashboardResetKey, fallback: dashboardFallback }, React.createElement(UsagePage, { timerCtx: props.timerCtx, language, onLanguageChange: changeLanguage, displayLocation, onDisplayLocationChange: setDisplayLocation })),
           ),
         ) : null
       return React.createElement(React.Fragment, null,
@@ -6096,6 +6292,150 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         }, React.createElement('span', { className: 'uh-side-entry-icon' }, React.createElement(LineIcon, { name: 'chart', size: 17 })), props.wide ? React.createElement('span', { className: 'uh-side-entry-label' }, tr('用量统计', 'Usage Statistics')) : null),
         sheet === null || portalTarget === null ? sheet : ReactDOM.createPortal(sheet, portalTarget),
       )
+    }
+
+    function UsagePanelIcon(props) {
+      return React.createElement(LineIcon, { name: 'panel', size: props.size })
+    }
+
+    // The left-panel surface is a full page, so it owns its scroll container. The
+    // frame gives the main column a flex box with min-height:0; a page that does not
+    // scroll itself would clip every row below the fold.
+    function UsagePanelHost(props) {
+      const [language, changeLanguage] = useUsageLanguage()
+      const displayLocation = useDisplayLocation()
+      const [resetKey, setResetKey] = React.useState(0)
+      const tr = (zh, en) => pick(language, zh, en)
+      const fallback = () => React.createElement('div', { className: 'uh-boundary-fallback', role: 'alert' },
+        React.createElement('div', { className: 'uh-boundary-title' }, tr('用量统计暂时无法显示', 'Usage statistics is temporarily unavailable')),
+        React.createElement('div', { className: 'uh-boundary-note' }, tr('当前范围加载失败，请重试。', 'The selected range failed to render; try again.')),
+        React.createElement('button', { type: 'button', className: 'uh-refresh', onClick: () => setResetKey((value) => value + 1) }, React.createElement(LineIcon, { name: 'refresh', size: 14 }), tr('重试', 'Retry')),
+      )
+      return React.createElement('div', { className: 'uh-panel-page' },
+        React.createElement(UsageDashboardBoundary, { resetKey, fallback },
+          React.createElement(UsagePage, {
+            timerCtx: props.timerCtx,
+            language,
+            onLanguageChange: changeLanguage,
+            displayLocation,
+            onDisplayLocationChange: setDisplayLocation,
+          }),
+        ),
+      )
+    }
+
+    // Seats are installed only while their slot exists and only while the reader's
+    // location preference includes them. main is registered before the panel row
+    // that addresses it, and dropped after it: a row must never point at a missing
+    // keyed entry. Panellist and footer are separate declarations, so each waits for
+    // its own slot; the shared sync keeps the pair consistent when either arrives.
+    function installUsageSeats(slots, timer) {
+      let stopped = false
+      let footerSeat = false
+      let panelSeat = false
+      let mainSeat = false
+      let footerDisposer = null
+      let panelDisposer = null
+      let mainDisposer = null
+      const wantsFooter = () => {
+        const value = currentDisplayLocation()
+        return value === 'footer' || value === 'both'
+      }
+      const wantsPanel = () => {
+        const value = currentDisplayLocation()
+        return value === 'panel' || value === 'both'
+      }
+      const dropPanelRow = () => {
+        if (panelDisposer === null) return
+        panelDisposer()
+        panelDisposer = null
+      }
+      const sync = () => {
+        if (stopped) return
+        const footer = wantsFooter()
+        const panel = wantsPanel()
+        if (footerSeat) {
+          if (footer && footerDisposer === null) {
+            footerDisposer = slots.register(
+              { name: 'sidebar.footer.action', id: 'all-usage', order: 10 },
+              (props) => React.createElement(UsageSidebarEntry, { wide: props.wide, timerCtx: timer }),
+            )
+          } else if (!footer && footerDisposer !== null) {
+            footerDisposer()
+            footerDisposer = null
+          }
+        }
+        if (mainSeat) {
+          if (panel && mainDisposer === null) {
+            mainDisposer = slots.register(
+              { name: 'main', key: 'all-usage' },
+              () => React.createElement(UsagePanelHost, { timerCtx: timer }),
+            )
+          } else if (!panel && mainDisposer !== null) {
+            dropPanelRow()
+            mainDisposer()
+            mainDisposer = null
+          }
+        }
+        if (panelSeat) {
+          if (panel && mainDisposer !== null && panelDisposer === null) {
+            panelDisposer = slots.register(
+              { name: 'sidebar.panellist', id: 'all-usage', order: 10, label: () => pick(currentLanguage(), '用量统计', 'Usage Statistics') },
+              UsagePanelIcon,
+            )
+          } else if ((!panel || mainDisposer === null) && panelDisposer !== null) {
+            panelDisposer()
+            panelDisposer = null
+          }
+        }
+      }
+      const disposers = [
+        slots.inject('sidebar.footer.action', () => {
+          footerSeat = true
+          sync()
+          return () => {
+            footerSeat = false
+            if (footerDisposer !== null) {
+              footerDisposer()
+              footerDisposer = null
+            }
+          }
+        }),
+        slots.inject('sidebar.panellist', () => {
+          panelSeat = true
+          sync()
+          return () => {
+            panelSeat = false
+            dropPanelRow()
+          }
+        }),
+        slots.inject('main', () => {
+          mainSeat = true
+          sync()
+          return () => {
+            mainSeat = false
+            dropPanelRow()
+            if (mainDisposer !== null) {
+              mainDisposer()
+              mainDisposer = null
+            }
+          }
+        }),
+        subscribeDisplayLocation(sync),
+        // The sidebar derives a panel row's accessible label when the row is
+        // registered. A panel-wide language choice therefore re-registers the row;
+        // the page itself moves through the shared language store on its own.
+        subscribeLanguage(() => {
+          if (panelDisposer === null) return
+          dropPanelRow()
+          sync()
+        }),
+      ]
+      sync()
+      return () => {
+        stopped = true
+        for (const dispose of disposers) dispose()
+      }
     }
 
     exports.inject = ['timer', 'slots']
@@ -6108,10 +6448,11 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       // lazily and once, because a client plugin may apply before it is provided, and
       // because the value must not move while the panel is mounted.
       adoptLocaleScope(ctx)
-      slots.inject('sidebar.footer.action', () => slots.register(
-        { name: 'sidebar.footer.action', id: 'all-usage', order: 10 },
-        (props) => React.createElement(UsageSidebarEntry, { wide: props.wide, timerCtx: timer }),
-      ))
+      // The footer entry is the historical surface, but the reader may move it to the
+      // left panel or mirror it in both. Seats therefore live on the plugin effect:
+      // installUsageSeats registers and releases them as the preference and the host's
+      // slots change, and the effect tears every remaining seat down on unload.
+      ctx.effect(() => installUsageSeats(slots, timer), 'all-usage: entry seats')
     }
     return module.exports;
   }

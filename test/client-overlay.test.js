@@ -27,7 +27,7 @@ const Page = (props) => ({ type: 'page', props })
 /** Render UsageSidebarEntry with a stub React and the given portal environment. */
 function renderEntry({ open, reactDOM, documentValue }) {
   let stateIndex = 0
-  const states = [open, 0, 'zh']
+  const states = [open, 0]
   const React = {
     Fragment: Symbol.for('react.fragment'),
     createElement: (type, props, ...children) => ({
@@ -50,14 +50,14 @@ function renderEntry({ open, reactDOM, documentValue }) {
     },
   }
   const evaluate = new Function(
-    'React', 'ReactDOM', 'document', 'LineIcon', 'storedLanguage', 'persistLanguage',
+    'React', 'ReactDOM', 'document', 'LineIcon', 'useUsageLanguage', 'useDisplayLocation', 'setDisplayLocation',
     'uhWindowControlsInset', 'uhReportClientEnv', 'UsageDashboardBoundary', 'UsagePage',
     'globalThis',
     localeHelperSource(source) + '\n' + component + '\nglobalThis.__entry = UsageSidebarEntry',
   )
   const previous = globalThis.__entry
   try {
-    evaluate(React, portalModule, documentValue, LineIcon, 'zh', () => {}, () => 0, () => {}, Boundary, Page, globalThis)
+    evaluate(React, portalModule, documentValue, LineIcon, () => ['zh', () => {}], () => 'footer', () => {}, () => 0, () => {}, Boundary, Page, globalThis)
     const tree = globalThis.__entry({ timerCtx: {}, wide: false })
     return { tree, portalCalls }
   } finally {

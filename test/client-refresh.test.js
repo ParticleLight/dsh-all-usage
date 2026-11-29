@@ -158,7 +158,12 @@ test('uses language-style custom menus for unified filters', () => {
   assert.ok(source.includes('rangeWorkspaceOptions.map((w) => ({ value: w.id, label: wsTitle(w.id) }))'))
   assert.ok(source.includes('if (wsFilter !== null && !rangeWorkspaceIds.has(wsFilter)) setWsFilter(null)'))
   assert.ok(source.includes('.uh-head { position:relative; z-index:20;'))
-  assert.ok(source.includes('.uh-language-menu.uh-open { z-index:30; }'))
+  const menuLayer = [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((match) =>
+    match[1].split(',').some((selector) => selector.trim() === '.uh-language-menu.uh-open'))
+  assert.ok(menuLayer, 'the open language menu must keep its elevated layer')
+  assert.ok(menuLayer[1].split(',').some((selector) => selector.trim() === '.uh-location-menu.uh-open'), 'both toolbar menus must share the raised layer')
+  const menuLayers = [...menuLayer[2].matchAll(/(?:^|;)\s*z-index\s*:\s*([^;]*)(?=;|$)/g)].map((match) => match[1].trim())
+  assert.deepEqual(menuLayers, ['30'], 'the shared open menu layer must stay at z-index 30 without a later override')
   // The sticky toolbar parks 16px below the scrollport top so it sits under the 22px
   // drag strip instead of covering its grabber (measured: toolbar y=78, sheet top y=40).
   assert.ok(source.includes('.uh-head { position:sticky; top:16px; z-index:20;'))
