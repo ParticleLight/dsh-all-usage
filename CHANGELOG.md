@@ -1,8 +1,12 @@
 # Changelog
 
 ## v1.2.5（开发中）
+### 新功能
 
+- **用量统计可放在左侧边栏** —— 「显示位置」可选底侧边栏、左侧边栏或均显示，刷新后保留选择。
+- **支持 DSH 0.2.2-rc.5** —— 新增此精确版本的兼容声明，保留原有版本支持。
 ### 修复
+
 - **请求日志 CSV 不再静默截断于 10,000 条** —— 读取到分页结束；游标异常或数据版本变化时明确报错，避免下载不完整文件。
 - **价格与工作区别名按实际存储结果回执** —— 写入失败会提示重试，保留编辑内容；已在当前进程应用但尚未保存时明确说明，同值也能重试。
 - **账户切换后余额不再沿用旧账户缓存** —— 同一凭据引用换密钥也会失效，较早请求的响应不会覆盖新请求的缓存；读取失败会退出等待状态。
@@ -11,8 +15,21 @@
 - **归档发布中断后重试不会漏掉新增记录** —— 重试会先重建完整 keys 索引，再删除热副本，避免旧索引掩盖已经写入冷文件的记录。
 - **命令行归档失败返回失败退出码** —— 全部读取或发布失败时明确输出错误，混合结果仍保留已成功归档的统计。
 - **时间说明与现有日历一致** —— 自定义范围去除固定 UTC 后缀，中文峰谷时段说明与北京时间编辑规则一致。
+- **会话发现失败后继续重试** —— 工作区或会话暂时读取失败时保留重试，恢复后补齐可读取的用量。
+- **价格规则切换语言后保持原始时间** —— 未编辑的生效时刻原样保留，仅改费率时保留其他已有规则。
+- **历史成本更新失败可重试** —— 配置已保存但历史费用尚未更新完成时明确提示，重试不会重复累计费用。
+- **关闭再打开面板后，旧请求不再回写** —— 旧页面的重试、响应和等待状态不会覆盖新页面。
+- **用量接口遵循 DSH 的登录与访问限制** —— 远程请求经过宿主访问校验，卸载插件时清理接口。
+### 优化
 
+- **浅色与深色使用一致的数据颜色** —— 趋势图、圆环图、估算成本和缓存命中率的彩色逐项对齐，提示框文字继续跟随主题。
+- **图标与文字含义一致** —— 用量统计、模型、供应商、数据维护、预览和调用次数等改用对应含义的图标。
+### Features
+
+- **Usage Statistics can appear in the left sidebar** — choose Bottom Sidebar, Left Sidebar, or Show in Both under Display Location; the preference survives a refresh.
+- **DSH 0.2.2-rc.5 is supported** — compatibility now includes this exact version while retaining support for the existing versions.
 ### Fixes
+
 - **Request-log CSV exports no longer stop silently at 10,000 rows** — pagination runs to completion; invalid cursors or a changed data revision report an error instead of downloading a partial file.
 - **Price and workspace-alias saves report the actual storage result** — failures keep edits available for retry, including an unchanged value; settings applied only in the current process are identified explicitly.
 - **Balance caches follow the current account and credential** — key rotation invalidates cached results, older responses do not replace newer cached results, and failed lookups exit the checking state.
@@ -21,6 +38,15 @@
 - **Retrying an interrupted archive publication preserves new records** — the complete key index is republished before hot copies are removed, so an older index cannot hide records already written to the cold file.
 - **CLI archive failures return a failure exit code** — runs whose reads or publications all fail report the errors; mixed results retain statistics for successfully archived records.
 - **Time labels match the existing calendar** — custom ranges lose the fixed UTC suffix, and Chinese peak-window help matches the Beijing-time editor.
+- **Failed session discovery is retried** — temporary workspace or session read failures keep their pending retry, allowing readable usage to be filled in after recovery.
+- **Changing the pricing editor language preserves rule times** — unchanged effective instants are retained, and a rate-only edit preserves the other existing rules.
+- **Incomplete historical cost updates can be retried** — the panel reports when settings are saved but historical costs are still pending; retrying does not count the cost twice.
+- **Requests from a closed panel no longer write back after reopening** — retries, responses, and loading state from the old page do not overwrite the new page.
+- **The usage API follows DSH login and access restrictions** — remote requests pass through the host access checks, and unloading the plugin removes its routes.
+### Improvements
+
+- **Light and dark themes share the same data colours** — trend charts, donut charts, estimated cost, and cache hit rate use matching colours, while tooltip text continues to follow the theme.
+- **Icons match their labels** — usage statistics, models, providers, maintenance, previews, and call counts use icons that reflect their meaning.
 
 ## v1.2.4（2026-11-11）
 ### 新功能
