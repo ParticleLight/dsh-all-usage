@@ -225,8 +225,8 @@ for (const evict of [false, true]) {
     }
 
     const calls = new Map()
-    const recordFor = host.ledger.recordFor.bind(host.ledger)
-    host.ledger.recordFor = async (sid) => { calls.set(sid, (calls.get(sid) || 0) + 1); return recordFor(sid) }
+    const readSnapshot = host.ledger.readCostSnapshot.bind(host.ledger)
+    host.ledger.readCostSnapshot = async (sid) => { calls.set(sid, (calls.get(sid) || 0) + 1); return readSnapshot(sid) }
     const reconciliation = await host.pricing.reconcileUsageCosts({ backfill: true, force: true })
     assert.equal(reconciliation.backfill.priced, 1)
     assert.ok(reconciliation.temporal.considered > 0)
@@ -336,15 +336,18 @@ test('repricing retains a borrowed ledger record through concurrent cache pressu
     const event = usage(MIDNIGHT_CST - 1000, 1, 1, 10, 0)
     await host.install('s', [event])
     host.aggregation.evictColdRows({ rows: 0 })
-    const read = host.ledger.recordFor
+    const readSnapshot = host.ledger.readCostSnapshot
     let pressured = false
-    host.ledger.recordFor = async sid => {
-      const record = await read(sid)
+    host.ledger.readCostSnapshot = async sid => {
+      const pending = readSnapshot(sid)
       if (sid === 's' && !pressured) {
+        assert.ok(host.state.ledgerReading.get(sid) > 0, 'the snapshot owns its record pin while cache pressure is applied')
         pressured = true
-        host.ledger.replaceLedgerRecord({ ...record, sessionId: 'pressure', updatedAt: Date.now(), turns: [], usage: [] })
+        host.ledger.replaceLedgerRecord({ ...host.disk.get(sid), sessionId: 'pressure', updatedAt: Date.now(), turns: [], usage: [] })
       }
-      return record
+      const snapshot = await pending
+      assert.ok(Object.isFrozen(snapshot) && Object.isFrozen(snapshot.facts) && Object.isFrozen(snapshot.currentCosts))
+      return snapshot
     }
     await host.pricing.updatePricingState({ catalogEntries: catalog(2) }, false, true)
     assert.equal(pressured, true)
@@ -368,9 +371,9 @@ test('a live flush cannot replace the record borrowed by concurrent repricing', 
     const after = usage(MIDNIGHT_CST + 1000, 2, 1, 20, 1)
     await host.install('s', [before])
     host.state.memberOf.set('s', 'w')
-    const read = host.ledger.recordFor
+    const read = host.state.ledgerUnit.readRecord
     let blocked = false
-    host.ledger.recordFor = async sid => {
+    host.state.ledgerUnit.readRecord = async sid => {
       const record = await read(sid)
       if (sid === 's' && !blocked) { blocked = true; entered.resolve(); await gate.promise }
       return record
@@ -383,6 +386,11 @@ test('a live flush cannot replace the record borrowed by concurrent repricing', 
     let flushReturned = false
     flushing = Promise.all((host.listeners.get('session/flush') || []).map(fn => fn(session))).then(() => { flushReturned = true })
     await yieldLoop(); await yieldLoop()
+    const pendingCanonical = host.state.ledgerRecords.get('s')
+    assert.equal(pendingCanonical.lastSeq, 0, 'the source canonical tail waits behind the active cost acceptance')
+    assert.equal(pendingCanonical.usage.length, 1, 'the pending price operation fences the original canonical row set')
+    assert.equal(pendingCanonical.usage[0].values.input, 10, 'the original canonical input is preserved while pricing is gated')
+    assert.deepEqual(pendingCanonical.usage[0].values, valuesOf(before), 'all original usage buckets stay fenced before cost acceptance')
     assert.equal(flushReturned, false, 'the flush checkpoint waits for the earlier pricing task of this session')
     gate.resolve()
     await Promise.all([repricing, flushing])

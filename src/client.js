@@ -237,6 +237,16 @@ window.__ModuleLoader__.load({
         isCurrent(seq) { return seq === latest },
       }
     }
+    function createLifecycleGate() {
+      let epoch = 0
+      let alive = false
+      return {
+        mount() { alive = true; epoch += 1; return epoch },
+        unmount(current) { if (current === epoch) { alive = false; epoch += 1 } },
+        capture() { return epoch },
+        isCurrent(current) { return alive && current === epoch },
+      }
+    }
     function snapshotVersion(data) {
       if (data === null || typeof data !== 'object') return null
       const instanceId = typeof data.instanceId === 'string' ? data.instanceId : ''
@@ -683,7 +693,8 @@ window.__ModuleLoader__.load({
       // rate must block the save instead of being silently dropped.
       const loose = temporalDrafts !== null && temporalDrafts !== undefined && typeof temporalDrafts === 'object' ? temporalDrafts : {}
       for (const key of Object.keys(loose)) {
-        if (pricingTemporalDraftValidationError(loose[key]) !== '') return 'temporal'
+        const issue = pricingTemporalDraftValidationError(loose[key])
+        if (issue !== '') return issue
       }
       return ''
     }
@@ -1017,9 +1028,9 @@ window.__ModuleLoader__.load({
       }
       return result
     }
-    // A plan's effective-from is an instant. The host reads it as UTC midnight, but
-    // the reader of a Chinese plan means "that calendar day in Beijing", so the
-    // editor reads and writes the boundary in the same zone as the peak windows.
+    // Stored policy boundaries are arbitrary UTC millisecond instants. The date
+    // codec is only for display and explicit date edits; unedited drafts retain
+    // their original instant, including the all-history sentinel 0.
     function pricingDateTextToUtc(value, shiftMinutes = 0) {
       const text = String(value === undefined || value === null ? '' : value).trim()
       if (text === '') return 0
@@ -1083,82 +1094,103 @@ window.__ModuleLoader__.load({
       list.sort()
       return list.length === 0 ? '' : list.join('\n')
     }
+    function pricingTemporalCopy(value) {
+      if (Array.isArray(value)) return value.map(pricingTemporalCopy)
+      if (value === null || typeof value !== 'object') return value
+      const next = {}
+      for (const key of Object.keys(value)) next[key] = pricingTemporalCopy(value[key])
+      return next
+    }
+    function pricingTemporalDraftRules(rules, shiftMinutes) {
+      return (Array.isArray(rules) ? rules : []).flatMap((source, sourceRuleIndex) => pricingTemporalShiftRules([source], shiftMinutes).map((rule, sourceRulePart) => ({
+        id: rule.id,
+        sourceRuleIndex,
+        sourceRulePart,
+        weekdays: rule.weekdays.slice().sort((left, right) => left - right),
+        windows: rule.windows.map((window) => ({ start: pricingMinuteToTimeText(window.startMinute), end: pricingMinuteToTimeText(window.endMinute) })),
+        rates: {
+          input: pricingRateText(rule.rates.input), output: pricingRateText(rule.rates.output),
+          cacheRead: pricingRateText(rule.rates.cacheRead), cacheWrite: pricingRateText(rule.rates.cacheWrite),
+        },
+      })))
+    }
     function pricingTemporalDraftOfPlan(plan, shiftMinutes = 0) {
       const policies = plan !== null && plan !== undefined && Array.isArray(plan.policies) ? plan.policies : []
       const policy = policies.length > 0 && policies[0] !== null && typeof policies[0] === 'object' ? policies[0] : null
-      if (policy === null) return null
-      const rules = pricingTemporalShiftRules(Array.isArray(policy.rules) ? policy.rules : [], shiftMinutes)
-      if (rules.length === 0) return null
+      if (policy === null || !Array.isArray(policy.rules) || policy.rules.length === 0) return null
+      const shift = Number.isFinite(shiftMinutes) ? Math.trunc(shiftMinutes) : 0
+      const originalInstant = Number.isSafeInteger(policy.effectiveFrom) ? policy.effectiveFrom : 0
       return {
+        originalPlan: pricingTemporalCopy(plan),
+        displayShift: shift,
+        dateDisplayShift: shift,
+        dateMeta: { originalInstant, edited: false, inputShift: shift, editedInstant: null },
         policyId: typeof policy.policyId === 'string' && policy.policyId !== '' ? policy.policyId : 'custom-peak',
-        effectiveFromText: pricingUtcToDateText(policy.effectiveFrom, shiftMinutes),
+        effectiveFromText: pricingUtcToDateText(originalInstant, shift),
         holidaysEnabled: Array.isArray(policy.holidays) && policy.holidays.length > 0,
         holidaysText: Array.isArray(policy.holidays) ? policy.holidays.join('\n') : '',
         holidaysSourceText: typeof policy.holidaysSource === 'string' ? policy.holidaysSource : '',
-        rules: rules.map((rule, index) => ({
-          id: typeof rule.id === 'string' && rule.id !== '' ? rule.id : 'peak-' + (index + 1),
-          weekdays: Array.isArray(rule.weekdays) ? rule.weekdays.slice().sort((left, right) => left - right) : [],
-          windows: (Array.isArray(rule.windows) ? rule.windows : []).map((window) => ({ start: pricingMinuteToTimeText(window.startMinute), end: pricingMinuteToTimeText(window.endMinute) })),
-          rates: {
-            input: pricingRateText(rule.rates !== null && rule.rates !== undefined ? rule.rates.input : ''),
-            output: pricingRateText(rule.rates !== null && rule.rates !== undefined ? rule.rates.output : ''),
-            cacheRead: pricingRateText(rule.rates !== null && rule.rates !== undefined ? rule.rates.cacheRead : ''),
-            cacheWrite: pricingRateText(rule.rates !== null && rule.rates !== undefined ? rule.rates.cacheWrite : ''),
-          },
-        })),
+        rules: pricingTemporalDraftRules(policy.rules, shift),
       }
     }
-    // The seed window is the same instant in every language (UTC 01:00-04:00, i.e.
-    // DeepSeek's 09:00-12:00 peak in Beijing time), only written in the editor's zone.
     function pricingTemporalDraftDefault(rates, shiftMinutes = 0) {
       const base = rates !== null && typeof rates === 'object' ? rates : {}
-      const shift = Number.isFinite(shiftMinutes) ? Math.trunc(shiftMinutes) : 0
-      return {
-        policyId: 'custom-peak',
-        effectiveFromText: '',
-        holidaysEnabled: false,
-        holidaysText: '',
-        holidaysSourceText: '',
-        rules: [{
-          id: 'peak-1',
-          weekdays: [1, 2, 3, 4, 5],
-          windows: [{ start: pricingMinuteToTimeText(60 + shift), end: pricingMinuteToTimeText(240 + shift) }],
-          rates: {
-            input: pricingRateText(base.input),
-            output: pricingRateText(base.output),
-            cacheRead: pricingRateText(base.cacheRead),
-            cacheWrite: pricingRateText(base.cacheWrite),
-          },
-        }],
-      }
+      return pricingTemporalDraftOfPlan({ policies: [{
+        policyId: 'custom-peak', timezone: 'UTC', effectiveFrom: 0, effectiveUntil: null, defaultPlan: null,
+        holidays: [], holidaysSource: '',
+        rules: [{ id: 'peak-1', weekdays: [1, 2, 3, 4, 5], windows: [{ startMinute: 60, endMinute: 240 }], rates: {
+          input: pricingRateText(base.input), output: pricingRateText(base.output),
+          cacheRead: pricingRateText(base.cacheRead), cacheWrite: pricingRateText(base.cacheWrite),
+        } }],
+      }] }, shiftMinutes)
     }
     function pricingTemporalDraftClone(draft) {
+      return draft !== null && typeof draft === 'object' ? pricingTemporalCopy(draft) : null
+    }
+    function pricingTemporalDraftSetDate(draft, value, shiftMinutes = 0) {
+      const next = pricingTemporalDraftClone(draft)
+      if (next === null) return next
+      const shift = Number.isFinite(shiftMinutes) ? Math.trunc(shiftMinutes) : 0
+      next.effectiveFromText = String(value === undefined || value === null ? '' : value)
+      next.dateDisplayShift = shift
+      next.dateMeta = Object.assign({}, next.dateMeta, { edited: true, inputShift: shift, editedInstant: pricingDateTextToUtc(next.effectiveFromText, shift) })
+      return next
+    }
+    function pricingTemporalDraftInstant(draft, shiftMinutes = 0) {
       if (draft === null || typeof draft !== 'object') return null
-      return {
-        policyId: String(draft.policyId === undefined ? '' : draft.policyId),
-        effectiveFromText: String(draft.effectiveFromText === undefined ? '' : draft.effectiveFromText),
-        holidaysEnabled: draft.holidaysEnabled === true,
-        holidaysText: String(draft.holidaysText === undefined || draft.holidaysText === null ? '' : draft.holidaysText),
-        holidaysSourceText: String(draft.holidaysSourceText === undefined || draft.holidaysSourceText === null ? '' : draft.holidaysSourceText),
-        rules: (Array.isArray(draft.rules) ? draft.rules : []).map((rule, index) => ({
-          id: typeof rule.id === 'string' && rule.id !== '' ? rule.id : 'peak-' + (index + 1),
-          weekdays: (Array.isArray(rule.weekdays) ? rule.weekdays : []).map(Number),
-          windows: (Array.isArray(rule.windows) ? rule.windows : []).map((window) => ({ start: String(window.start === undefined ? '' : window.start), end: String(window.end === undefined ? '' : window.end) })),
-          rates: {
-            input: String(rule.rates === undefined || rule.rates === null || rule.rates.input === undefined ? '' : rule.rates.input),
-            output: String(rule.rates === undefined || rule.rates === null || rule.rates.output === undefined ? '' : rule.rates.output),
-            cacheRead: String(rule.rates === undefined || rule.rates === null || rule.rates.cacheRead === undefined ? '' : rule.rates.cacheRead),
-            cacheWrite: String(rule.rates === undefined || rule.rates === null || rule.rates.cacheWrite === undefined ? '' : rule.rates.cacheWrite),
-          },
-        })),
+      const meta = draft.dateMeta
+      if (meta !== null && typeof meta === 'object') return meta.edited === true ? meta.editedInstant : meta.originalInstant
+      return pricingDateTextToUtc(draft.effectiveFromText, shiftMinutes)
+    }
+    function pricingTemporalDraftReproject(draft, shiftMinutes = 0) {
+      const next = pricingTemporalDraftClone(draft)
+      if (next === null) return next
+      const shift = Number.isFinite(shiftMinutes) ? Math.trunc(shiftMinutes) : 0
+      const instant = pricingTemporalDraftInstant(next, next.displayShift)
+      // An incomplete field keeps both its text and its input coordinate. Valid
+      // fields are re-rendered from instants, never parsed in the new language.
+      if (instant !== null && Number.isSafeInteger(instant)) {
+        next.effectiveFromText = pricingUtcToDateText(instant, shift)
+        next.dateDisplayShift = shift
       }
+      if (next.displayShift === shift || pricingTemporalDraftValidationError(draft) !== '') return next
+      const plan = pricingTemporalPlanFromDraft(draft)
+      if (plan === null) return next
+      const projected = pricingTemporalDraftOfPlan(plan, shift)
+      if (projected === null) return next
+      projected.dateMeta = pricingTemporalCopy(next.dateMeta)
+      projected.effectiveFromText = next.effectiveFromText
+      projected.dateDisplayShift = next.dateDisplayShift
+      return projected
     }
     function pricingTemporalDraftWithRule(draft) {
       const next = pricingTemporalDraftClone(draft)
       if (next === null || next.rules.length >= 16) return next
       const previous = next.rules.length > 0 ? next.rules[next.rules.length - 1] : null
+      let number = next.rules.length + 1
+      while (next.rules.some((rule) => rule.id === 'peak-' + number)) number += 1
       next.rules.push({
-        id: 'peak-' + (next.rules.length + 1),
+        id: 'peak-' + number, sourceRuleIndex: null,
         weekdays: previous !== null ? previous.weekdays.slice(0, 1) : [1, 2, 3, 4, 5],
         windows: [{ start: '06:00', end: '10:00' }],
         rates: previous !== null ? Object.assign({}, previous.rates) : { input: '', output: '', cacheRead: '', cacheWrite: '' },
@@ -1174,7 +1206,7 @@ window.__ModuleLoader__.load({
     function pricingTemporalDraftRulePatch(draft, index, patch) {
       const next = pricingTemporalDraftClone(draft)
       if (next === null || next.rules[index] === undefined) return next
-      next.rules[index] = Object.assign({}, next.rules[index], patch)
+      next.rules[index] = Object.assign({}, next.rules[index], pricingTemporalCopy(patch))
       return next
     }
     function pricingTemporalDraftToggleWeekday(draft, index, weekday) {
@@ -1189,42 +1221,101 @@ window.__ModuleLoader__.load({
       return pricingTemporalDraftRulePatch(draft, index, { windows })
     }
     function pricingTemporalDraftRates(draft, index, rates) {
-      return pricingTemporalDraftRulePatch(draft, index, { rates })
+      const next = pricingTemporalDraftClone(draft)
+      if (next === null || next.rules[index] === undefined) return next
+      const source = next.rules[index].sourceRuleIndex
+      for (let item = 0; item < next.rules.length; item += 1) {
+        if (item === index || (Number.isInteger(source) && next.rules[item].sourceRuleIndex === source)) next.rules[item].rates = pricingTemporalCopy(rates)
+      }
+      return next
+    }
+    function pricingTemporalRawRules(draft, shiftMinutes) {
+      const original = draft.originalPlan && Array.isArray(draft.originalPlan.policies) ? draft.originalPlan.policies[0] : null
+      const sources = original && Array.isArray(original.rules) ? original.rules : []
+      if (draft.rules.some((rule) => !Array.isArray(rule.weekdays) || rule.weekdays.length === 0 || !Array.isArray(rule.windows) || rule.windows.some((window) => {
+        const start = pricingTimeTextToMinute(window.start)
+        const end = pricingTimeTextToMinute(window.end)
+        return start === null || end === null || end <= start
+      }))) return null
+      const expected = pricingTemporalDraftRules(sources, shiftMinutes)
+      const groups = new Map()
+      for (let index = 0; index < draft.rules.length; index += 1) {
+        const rule = draft.rules[index]
+        const source = Number.isInteger(rule.sourceRuleIndex) && sources[rule.sourceRuleIndex] ? rule.sourceRuleIndex : 'new:' + index
+        if (!groups.has(source)) groups.set(source, [])
+        groups.get(source).push(rule)
+      }
+      const geometry = (rule) => ({ id: rule.id, weekdays: rule.weekdays, windows: rule.windows })
+      const result = []
+      for (const [source, parts] of groups) {
+        const previous = typeof source === 'number' ? sources[source] : null
+        const rates = parts[0].rates
+        if (parts.some((rule) => ['input', 'output', 'cacheRead', 'cacheWrite'].some((key) => pricingRateText(rule.rates[key]) !== pricingRateText(rates[key])))) return null
+        const next = previous === null ? { id: parts[0].id } : pricingTemporalCopy(previous)
+        const before = expected.filter((rule) => rule.sourceRuleIndex === source)
+        if (previous === null || JSON.stringify(parts.map(geometry)) !== JSON.stringify(before.map(geometry))) {
+          // Reassemble only fragments with an explicit common source. A source
+          // whose edited weekdays need different windows has no single-rule
+          // representation; retain the draft and block instead of guessing IDs.
+          const perDay = new Map()
+          for (const part of parts) {
+            const raw = pricingTemporalShiftRules([{ id: next.id, weekdays: part.weekdays, windows: part.windows.map((window) => ({ startMinute: pricingTimeTextToMinute(window.start), endMinute: pricingTimeTextToMinute(window.end) })), rates }], -shiftMinutes)
+            for (const item of raw) for (const day of item.weekdays) {
+              if (!perDay.has(day)) perDay.set(day, [])
+              perDay.get(day).push(...item.windows)
+            }
+          }
+          let common = null
+          for (const windows of perDay.values()) {
+            windows.sort((left, right) => left.startMinute - right.startMinute || left.endMinute - right.endMinute)
+            const merged = []
+            for (const window of windows) {
+              const last = merged[merged.length - 1]
+              if (last && last.endMinute === window.startMinute) last.endMinute = window.endMinute
+              else merged.push(Object.assign({}, window))
+            }
+            if (common !== null && JSON.stringify(common) !== JSON.stringify(merged)) return null
+            common = merged
+          }
+          next.weekdays = Array.from(perDay.keys()).sort((left, right) => left - right)
+          next.windows = common || []
+        }
+        const patchedRates = previous !== null ? pricingTemporalCopy(previous.rates) : {}
+        for (const key of ['input', 'output', 'cacheRead', 'cacheWrite']) {
+          if (previous === null || pricingRateText(previous.rates[key]) !== pricingRateText(rates[key])) patchedRates[key] = pricingRateText(rates[key])
+        }
+        next.rates = patchedRates
+        result.push(next)
+      }
+      return result
     }
     function pricingTemporalPlanFromDraft(draft, shiftMinutes = 0) {
-      const effectiveFrom = pricingDateTextToUtc(draft !== null && typeof draft === 'object' ? draft.effectiveFromText : '', shiftMinutes)
-      const rules = pricingTemporalShiftRules((draft !== null && typeof draft === 'object' && Array.isArray(draft.rules) ? draft.rules : []).map((rule, index) => ({
-        id: typeof rule.id === 'string' && rule.id !== '' ? rule.id : 'peak-' + (index + 1),
-        weekdays: (Array.isArray(rule.weekdays) ? rule.weekdays : []).slice().sort((left, right) => left - right),
-        windows: (Array.isArray(rule.windows) ? rule.windows : []).map((window) => ({ startMinute: pricingTimeTextToMinute(window.start), endMinute: pricingTimeTextToMinute(window.end) })),
-        rates: {
-          input: pricingRateText(rule.rates !== null && rule.rates !== undefined ? rule.rates.input : ''),
-          output: pricingRateText(rule.rates !== null && rule.rates !== undefined ? rule.rates.output : ''),
-          cacheRead: pricingRateText(rule.rates !== null && rule.rates !== undefined ? rule.rates.cacheRead : ''),
-          cacheWrite: pricingRateText(rule.rates !== null && rule.rates !== undefined ? rule.rates.cacheWrite : ''),
-        },
-      })), -shiftMinutes)
-      return {
-        policies: [{
-          policyId: String(draft !== null && typeof draft === 'object' && draft.policyId !== undefined ? draft.policyId : '').trim(),
-          timezone: 'UTC',
-          effectiveFrom: effectiveFrom === null ? 0 : effectiveFrom,
-          effectiveUntil: null,
-          defaultPlan: null,
-          holidays: draft !== null && typeof draft === 'object' && draft.holidaysEnabled === true ? (pricingHolidayDatesFromText(draft.holidaysText) || []) : [],
-          holidaysSource: draft !== null && typeof draft === 'object' ? String(draft.holidaysSourceText === undefined || draft.holidaysSourceText === null ? '' : draft.holidaysSourceText).trim().slice(0, 512) : '',
-          rules,
-        }],
-      }
+      if (draft === null || typeof draft !== 'object' || !Array.isArray(draft.rules)) return null
+      const shift = Number.isFinite(draft.displayShift) ? draft.displayShift : shiftMinutes
+      const effectiveFrom = pricingTemporalDraftInstant(draft, shift)
+      if (!Number.isSafeInteger(effectiveFrom) || effectiveFrom < 0) return null
+      const rules = pricingTemporalRawRules(draft, shift)
+      if (rules === null) return null
+      const plan = draft.originalPlan ? pricingTemporalCopy(draft.originalPlan) : { policies: [{ timezone: 'UTC', effectiveUntil: null, defaultPlan: null, holidays: [], holidaysSource: '' }] }
+      if (!Array.isArray(plan.policies) || !plan.policies[0]) return null
+      const policy = plan.policies[0]
+      policy.policyId = String(draft.policyId === undefined ? '' : draft.policyId).trim()
+      policy.effectiveFrom = effectiveFrom
+      const holidaysText = Array.isArray(policy.holidays) ? policy.holidays.join('\n') : ''
+      if (draft.holidaysEnabled !== (holidaysText !== '') || draft.holidaysText !== holidaysText) policy.holidays = draft.holidaysEnabled === true ? (pricingHolidayDatesFromText(draft.holidaysText) || []) : []
+      if (draft.holidaysSourceText !== (policy.holidaysSource || '')) policy.holidaysSource = String(draft.holidaysSourceText === undefined || draft.holidaysSourceText === null ? '' : draft.holidaysSourceText).trim().slice(0, 512)
+      policy.rules = rules
+      return plan
     }
     function pricingTemporalDraftValidationError(draft) {
       if (draft === null || typeof draft !== 'object') return 'temporal'
       const policyId = String(draft.policyId === undefined ? '' : draft.policyId).trim()
       if (policyId === '' || policyId.length > 128) return 'temporal'
-      if (pricingDateTextToUtc(draft.effectiveFromText) === null) return 'temporal'
+      const instant = pricingTemporalDraftInstant(draft, draft.displayShift)
+      if (pricingDateTextToUtc(draft.effectiveFromText) === null || !Number.isSafeInteger(instant) || instant < 0) return 'temporal'
       if (draft.holidaysEnabled === true && pricingHolidayDatesFromText(draft.holidaysText) === null) return 'temporal'
       const rules = Array.isArray(draft.rules) ? draft.rules : []
-      if (rules.length === 0 || rules.length > 16) return 'temporal'
+      if (rules.length === 0 || rules.length > 32) return 'temporal'
       const perDay = new Map()
       for (const rule of rules) {
         const weekdays = Array.isArray(rule.weekdays) ? rule.weekdays.map(Number) : []
@@ -1245,8 +1336,17 @@ window.__ModuleLoader__.load({
       }
       for (const list of perDay.values()) {
         list.sort((left, right) => left.start - right.start)
-        for (let index = 1; index < list.length; index += 1) {
-          if (list[index].start < list[index - 1].end) return 'temporal'
+        for (let index = 1; index < list.length; index += 1) if (list[index].start < list[index - 1].end) return 'temporal'
+      }
+      const plan = pricingTemporalPlanFromDraft(draft)
+      if (plan === null) return 'temporal-shape'
+      if (plan.policies[0].rules.length > 16) return 'temporal'
+      for (let index = 0; index < plan.policies.length; index += 1) {
+        const policy = plan.policies[index]
+        if (policy.effectiveUntil !== null && policy.effectiveUntil !== undefined && policy.effectiveUntil <= policy.effectiveFrom) return 'temporal'
+        if (index > 0) {
+          const previous = plan.policies[index - 1]
+          if (previous.effectiveUntil === null || previous.effectiveUntil === undefined || policy.effectiveFrom < previous.effectiveUntil) return 'temporal'
         }
       }
       return ''
@@ -3474,13 +3574,17 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           error.messageCode = typeof data.messageCode === 'string' ? data.messageCode : data.message
           error.applied = data.applied
           error.persisted = data.persisted
+          error.reestimated = data.reestimated
           error.stage = data.stage
         }
         throw error
       }
       return data
     }
-    const writeFailureCode = (reason, fallback) => reason && reason.status === 403 ? 'stale' : reason && reason.messageCode === 'persistence-failed' && reason.applied === true && reason.persisted === false ? 'persistence' : fallback
+    const writeFailureCode = (reason, fallback) => reason && reason.status === 403 ? 'stale'
+      : reason && reason.messageCode === 'persistence-failed' && reason.applied === true && reason.persisted === false ? 'persistence'
+        : reason && reason.status === 503 && reason.messageCode === 'reestimate-incomplete' && reason.applied === true && reason.persisted === true && reason.reestimated === false ? 'reestimate-incomplete'
+          : fallback
     const setAliasRpc = (workspaceId, alias, writeToken) => fetch('/api/all-usage/alias', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-all-usage-request-token': writeToken },
@@ -3791,9 +3895,11 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       const [pricingPickedTargets, setPricingPickedTargets] = React.useState({})
       const [pricingOpenEditor, setPricingOpenEditor] = React.useState(null)
       const [pricingTemporalDrafts, setPricingTemporalDrafts] = React.useState({})
-      // The temporal editor writes its windows in the reader's zone, so a language
-      // switch has to drop the open drafts and rebuild them from the plan.
-      React.useEffect(() => { setPricingTemporalDrafts({}) }, [language])
+      // Language changes reproject valid fields; incomplete text and its input
+      // coordinate remain in the draft until the user finishes the edit.
+      React.useEffect(() => {
+        setPricingTemporalDrafts((previous) => Object.fromEntries(Object.entries(previous).map(([key, draft]) => [key, pricingTemporalDraftReproject(draft, pricingTemporalShift(language))])))
+      }, [language])
       const [pricingHolidayYear, setPricingHolidayYear] = React.useState(() => new Date().getFullYear())
       const [pricingHolidayLoading, setPricingHolidayLoading] = React.useState(false)
       const [pricingHolidayStatus, setPricingHolidayStatus] = React.useState('')
@@ -3818,6 +3924,9 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       const [languageMenuOpen, setLanguageMenuOpen] = React.useState(false)
       const languageMenuRef = React.useRef(null)
       const recordsPanelRef = React.useRef(null)
+      const lifecycleRef = React.useRef(null)
+      if (lifecycleRef.current === null) lifecycleRef.current = createLifecycleGate()
+      const lifecycle = lifecycleRef.current
       const statsGateRef = React.useRef(null)
       if (statsGateRef.current === null) statsGateRef.current = createRequestGate()
       const statusGateRef = React.useRef(null)
@@ -3846,11 +3955,12 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       // All hooks must run before the stats-null early return below; keep this
       // callback (and the ref sync effect) in the hook region of the component.
       const refreshOpenPricing = React.useCallback(() => {
-        if (!pricingOpenRef.current || pricingSaving || pricingSyncing || pricingSyncSaving) return
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch) || !pricingOpenRef.current || pricingSaving || pricingSyncing || pricingSyncSaving) return
         const seq = pricingGate.next()
         setPricingLoading(true)
         getPricing().then((pricing) => {
-          if (!pricingGate.isCurrent(seq)) return
+          if (!lifecycle.isCurrent(epoch) || !pricingGate.isCurrent(seq)) return
           if (!pricing || typeof pricing !== 'object' || !pricing.config) { setPricingError((error) => error === '' ? 'load' : error); setPricingLoading(false); return }
           // A refreshed catalog invalidates searches issued against the old one.
           invalidatePricingSearches()
@@ -3859,7 +3969,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           setPricingError((error) => error === 'load' ? '' : error)
           setPricingLoading(false)
         }, () => {
-          if (pricingGate.isCurrent(seq)) { setPricingError((error) => error === '' ? 'load' : error); setPricingLoading(false) }
+          if (lifecycle.isCurrent(epoch) && pricingGate.isCurrent(seq)) { setPricingError((error) => error === '' ? 'load' : error); setPricingLoading(false) }
         })
       }, [pricingSaving, pricingSyncing, pricingSyncSaving])
       React.useEffect(() => { refreshPricingPanelRef.current = refreshOpenPricing })
@@ -3899,6 +4009,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       }, [queryKey])
 
       React.useEffect(() => {
+        const lifecycleEpoch = lifecycle.mount()
         let alive = true
         let scanDone = false
         let requestToken = ''
@@ -3914,7 +4025,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           }
         }
         const refreshBalance = (force) => {
-          if (requestToken === '') return
+          if (!alive || requestToken === '') return
           const seq = balanceGate.next()
           getBalance(force === true, requestToken).then((data) => {
             if (!alive || !balanceGate.isCurrent(seq)) return
@@ -3935,6 +4046,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           }, retryDelayFor(failures))
         }
         const refreshStats = () => {
+          if (!alive) return
           statusGate.next()
           const seq = statsGate.next()
           getStats().then((data) => {
@@ -3970,6 +4082,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           })
         }
         const refreshStatus = () => {
+          if (!alive) return
           if (appliedSnapshot === null) { refreshStats(); return }
           const seq = statusGate.next()
           getStatus().then((data) => {
@@ -4023,10 +4136,14 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         refreshStatsRef.current = refreshStats
         return () => {
           alive = false
+          lifecycle.unmount(lifecycleEpoch)
+          for (const gate of [statsGate, statusGate, balanceGate, queryGate, recordsGate, pricingGate]) gate.next()
           clearRetry()
           fast(); slow(); bal()
+          pricingSearchEpochRef.current += 1
           for (const timerId of Object.values(pricingModelSearchTimerRef.current)) clearTimeout(timerId)
           pricingModelSearchTimerRef.current = {}
+          pricingModelSearchSeqRef.current = {}
         }
       }, [])
 
@@ -4400,23 +4517,31 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       // heals itself instead of reporting a permission error the user cannot act
       // on. Only a 403 is retried; every other failure is surfaced as-is.
       const writeWithFreshToken = (send, onSuccess, onFailure) => {
+        const epoch = lifecycle.capture()
+        const current = () => lifecycle.isCurrent(epoch)
+        if (!current()) return Promise.resolve()
+        const success = (data) => { if (current()) return onSuccess(data) }
+        const failure = (reason) => { if (current()) return onFailure(reason) }
         const token = requestTokenRef.current
-        if (token === '') { onFailure(null); return Promise.resolve() }
+        if (token === '') { failure(null); return Promise.resolve() }
         const retry = (reason) => {
-          if (reason === null || typeof reason !== 'object' || reason.status !== 403) { onFailure(reason); return Promise.resolve() }
-          // The capability only travels in the full snapshot (the status poll
-          // carries its derived id), so re-read it from there.
+          if (!current()) return Promise.resolve()
+          if (reason === null || typeof reason !== 'object' || reason.status !== 403) { failure(reason); return Promise.resolve() }
+          // A retry is a new submission. The original POST may already belong to
+          // the backend, but an unmounted page must not renew that capability.
           return getStats().then((data) => {
+            if (!current()) return undefined
             const next = data !== null && typeof data === 'object' && typeof data.requestToken === 'string' ? data.requestToken : ''
-            if (next === '' || next === token) { onFailure(reason); return undefined }
+            if (next === '' || next === token) { failure(reason); return undefined }
             requestTokenRef.current = next
-            return send(next).then(onSuccess, onFailure)
-          }, () => { onFailure(reason) })
+            return send(next).then(success, failure)
+          }, () => { failure(reason) })
         }
-        return send(token).then(onSuccess, retry)
+        return send(token).then(success, retry)
       }
       const saveAliases = (entries) => {
-        if (aliasSaving) return Promise.resolve(false)
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch) || aliasSaving) return Promise.resolve(false)
         if (requestTokenRef.current === '') { setAliasError('token'); return Promise.resolve(false) }
         setAliasError('')
         if (entries.length === 0) return Promise.resolve(true)
@@ -4440,8 +4565,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
               })
             },
             (reason) => { setAliasError(writeFailureCode(reason, 'save')) }
-          ).then(() => saved)
-        })).then((results) => results.every(Boolean)).finally(() => setAliasSaving(false))
+          ).then(() => lifecycle.isCurrent(epoch) && saved)
+        })).then((results) => lifecycle.isCurrent(epoch) && results.every(Boolean)).finally(() => { if (lifecycle.isCurrent(epoch)) setAliasSaving(false) })
       }
       const saveAlias = (wsId, value) => saveAliases([[wsId, value]])
       const openAliasPanel = () => {
@@ -4453,9 +4578,11 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         setAliasOpen(true)
       }
       const saveAllAliases = () => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return Promise.resolve(false)
         // A snapshot may already include an applied write whose persistence failed.
         const entries = Object.keys(aliasDrafts).filter((id) => aliasPendingRef.current.has(id) || aliasDrafts[id] !== (typeof aliases[id] === 'string' ? aliases[id] : '')).map((id) => [id, aliasDrafts[id]])
-        return saveAliases(entries).then((saved) => { if (saved) setAliasOpen(false) })
+        return saveAliases(entries).then((saved) => { if (lifecycle.isCurrent(epoch) && saved) setAliasOpen(false) })
       }
       // ---------- cost settings: one editable price table ----------
       const resetPricingTransients = () => {
@@ -4479,6 +4606,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         setPricingError('')
       }
       const openPricingPanel = () => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return
         // Maintenance counts a plan from the ledger and then rewrites it, so a running
         // apply is never covered by the cost dialog; otherwise the two panels are mutual
         // exclusive the same way the alias panel and the cost panel already are.
@@ -4496,7 +4625,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         pricingOpenRef.current = true
         setAliasOpen(false)
         getPricing().then((pricing) => {
-          if (!pricingGate.isCurrent(seq)) return
+          if (!lifecycle.isCurrent(epoch) || !pricingGate.isCurrent(seq)) return
           if (!pricing || typeof pricing !== 'object' || !pricing.config) { setPricingError('load'); return }
           // The auto-sync flag is server-persisted configuration; the local UI
           // state only mirrors what the server last acknowledged and must never
@@ -4506,12 +4635,14 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           setPricingDetails(pricing)
           setPricingDraft(draft)
         }, () => {
-          if (pricingGate.isCurrent(seq)) setPricingError('load')
+          if (lifecycle.isCurrent(epoch) && pricingGate.isCurrent(seq)) setPricingError('load')
         }).finally(() => {
-          if (pricingGate.isCurrent(seq)) setPricingLoading(false)
+          if (lifecycle.isCurrent(epoch) && pricingGate.isCurrent(seq)) setPricingLoading(false)
         })
       }
       const savePricingSettings = (backfill) => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return
         if (pricingDraft === null || pricingSaving || pricingSyncing || pricingSyncSaving) return
         const validationError = pricingDraftValidationError(pricingDraft, pricingTemporalDrafts)
         if (validationError !== '') { setPricingError(validationError); return }
@@ -4533,9 +4664,11 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
             refreshRef.current()
           },
           (reason) => { if (pricingGate.isCurrent(seq)) setPricingError(writeFailureCode(reason, 'save')) }
-        ).finally(() => setPricingSaving(false))
+        ).finally(() => { if (lifecycle.isCurrent(epoch)) setPricingSaving(false) })
       }
       const syncPricingNow = () => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return
         if (pricingSaving || pricingSyncing || pricingSyncSaving) return
         if (requestTokenRef.current === '') { setPricingError('token'); return }
         setPricingSyncing(true)
@@ -4554,13 +4687,14 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           setPricingModelSearchText({})
           setPricingModelSearchOpen(null)
           setPricingPickedTargets({})
-            setPricingTemporalDrafts({})
             refreshRef.current()
           },
           (reason) => { setPricingError(writeFailureCode(reason, 'sync')) }
-        ).finally(() => setPricingSyncing(false))
+        ).finally(() => { if (lifecycle.isCurrent(epoch)) setPricingSyncing(false) })
       }
       const updatePricingSync = (enabled) => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return
         if (pricingDraft === null || pricingSyncSaving || pricingSaving || pricingSyncing) return
         const nextEnabled = enabled === true
         const previousEnabled = pricingDraft.sync && pricingDraft.sync.autoEnabled === true
@@ -4589,8 +4723,12 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
             setPricingDraft((prev) => prev === null ? prev : Object.assign({}, prev, { sync: Object.assign({}, prev.sync, { autoEnabled: savedEnabled, intervalMs: data.pricing.sync && data.pricing.sync.intervalMs }) }))
             persistUsageUiState({ pricingAutoSync: savedEnabled })
           },
-          (reason) => rollback(writeFailureCode(reason, 'save'))
-        ).finally(() => setPricingSyncSaving(false))
+          (reason) => {
+            const error = writeFailureCode(reason, 'save')
+            if (error === 'reestimate-incomplete') setPricingError(error)
+            else rollback(error)
+          }
+        ).finally(() => { if (lifecycle.isCurrent(epoch)) setPricingSyncSaving(false) })
       }
       const updateRowRate = (view, field, value) => {
         setPricingDraft((prev) => prev === null ? prev : pricingDraftSetRate(prev, view, field, value))
@@ -4628,6 +4766,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         setPricingError('')
       }
       const searchRowTargets = (view, value) => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return
         const key = view.key
         const searchEpoch = pricingSearchEpochRef.current
         setPricingModelSearchText((prev) => Object.assign({}, prev, { [key]: value }))
@@ -4644,15 +4784,16 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           return
         }
         const timerId = setTimeout(() => {
+          if (!lifecycle.isCurrent(epoch)) return
           delete pricingModelSearchTimerRef.current[key]
           getPricingModels(value).then((data) => {
             // The catalog can be replaced by a sync while a search is in flight;
             // the epoch plus the per-row sequence keeps stale answers out.
-            if (pricingSearchEpochRef.current !== searchEpoch) return
+            if (!lifecycle.isCurrent(epoch) || pricingSearchEpochRef.current !== searchEpoch) return
             if (pricingModelSearchSeqRef.current[key] !== nextSeq) return
             setPricingModelSearchOptions((prev) => Object.assign({}, prev, { [key]: Array.isArray(data && data.items) ? data.items : [] }))
           }, () => {
-            if (pricingSearchEpochRef.current !== searchEpoch) return
+            if (!lifecycle.isCurrent(epoch) || pricingSearchEpochRef.current !== searchEpoch) return
             if (pricingModelSearchSeqRef.current[key] === nextSeq) setPricingModelSearchOptions((prev) => Object.assign({}, prev, { [key]: [] }))
           })
         }, 180)
@@ -4696,6 +4837,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         setPricingError('')
       }
       const loadRowHolidays = (view) => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return
         if (pricingHolidayLoading === true) return
         if (requestTokenRef.current === '') {
           setPricingHolidayStatus(tr('当前进程令牌不可用，请刷新看板', 'The process capability is unavailable; refresh the dashboard'))
@@ -4736,7 +4879,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           () => {
             setPricingHolidayStatus(tr('抓取失败：网络不可用', 'Fetch failed: network unavailable'))
           }
-        ).finally(() => setPricingHolidayLoading(false))
+        ).finally(() => { if (lifecycle.isCurrent(epoch)) setPricingHolidayLoading(false) })
       }
       const toggleRowEditor = (view, section) => {
         const key = view.key + '|' + section
@@ -4784,6 +4927,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         setArchiveError('')
       }
       const previewArchive = () => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return
         if (archiveBusy) return
         const days = validArchiveDays(archiveDays)
         if (days === null) { setArchiveError('days'); return }
@@ -4797,7 +4942,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           (token) => archiveLedgerRpc(days, true, token),
           (data) => setArchivePlan(data),
           (reason) => setArchiveError(archiveErrorCodeOf(reason))
-        ).finally(() => setArchiveBusy(false))
+        ).finally(() => { if (lifecycle.isCurrent(epoch)) setArchiveBusy(false) })
       }
       const requestArchive = () => {
         if (archiveBusy || archiveConfirm) return
@@ -4807,6 +4952,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         setArchiveConfirm(true)
       }
       const applyArchive = () => {
+        const epoch = lifecycle.capture()
+        if (!lifecycle.isCurrent(epoch)) return
         if (archiveBusy) return
         const days = validArchiveDays(archiveDays)
         if (days === null) { setArchiveError('days'); return }
@@ -4825,7 +4972,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
             refreshRef.current()
           },
           (reason) => setArchiveError(archiveErrorCodeOf(reason))
-        ).finally(() => setArchiveBusy(false))
+        ).finally(() => { if (lifecycle.isCurrent(epoch)) setArchiveBusy(false) })
       }
 
 
@@ -5080,7 +5227,9 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
       // The host rotates its write capability whenever the plugin is applied, so
       // a rejected write is a stale capability far more often than a permission
       // problem. Say both, and report the automatic retry when it already failed.
-      const pricingErrorMessage = (code) => code === 'persistence'
+      const pricingErrorMessage = (code) => code === 'reestimate-incomplete'
+        ? tr('设置已保存，费用重估尚未完成；请重试以确认账本写入。', 'Settings were saved, but cost re-estimation is not complete. Retry to confirm the ledger write.')
+        : code === 'persistence'
         ? tr('设置已在当前进程应用，但尚未写入存储，请重试保存。', 'The settings are applied in this process but have not been saved to storage. Retry saving.')
         : code === 'stale'
         ? tr('写入被拒绝：进程令牌已失效，自动重取令牌后仍失败，请刷新看板', 'Write rejected: the process capability had rotated and the automatic retry still failed; refresh the dashboard')
@@ -5096,6 +5245,8 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
                 ? tr('模型映射无效：请选择官方模型并填写有效倍率', 'Invalid mapping: pick an official model and enter a valid multiplier')
                 : code === 'tier'
                   ? tr('费率档位无效：最多 32 档；阈值必须为递增的正整数，四项费率必须完整且非负', 'Invalid rate bands: maximum 32; thresholds must be increasing positive integers and all four rates must be complete and non-negative')
+                  : code === 'temporal-shape'
+                    ? tr('跨午夜片段的编辑已超出原规则可表达的形状，已保留草稿；请恢复该规则的周几与时段后再保存。', 'The edited midnight fragments no longer fit the original rule. Your draft was kept; restore its weekdays and windows before saving.')
                   : code === 'temporal'
                     ? tr('分时计费无效：需要策略 ID，每规则至少一个周几与一个时段，时间格式 HH:MM 且结束大于开始，同周几的时段不得重叠，四项费率必须完整', 'Invalid time-of-day rules: a policy ID, at least one weekday and window per rule, HH:MM times with the end after the start, no overlapping windows on the same weekday, and all four rates filled in')
                     : code === 'override'
@@ -5176,7 +5327,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
         )
       }
       const renderTemporalEditor = (view) => {
-        const draft = pricingTemporalDrafts[view.key] !== undefined ? pricingTemporalDrafts[view.key] : pricingTemporalDraftOfPlan(view.temporalPlan, pricingTemporalShift(language))
+        const draft = pricingTemporalDrafts[view.key] !== undefined ? pricingTemporalDraftReproject(pricingTemporalDrafts[view.key], pricingTemporalShift(language)) : pricingTemporalDraftOfPlan(view.temporalPlan, pricingTemporalShift(language))
         const issue = draft === null || draft === undefined ? '' : pricingTemporalDraftValidationError(draft)
         const header = React.createElement('div', { className: 'uh-pricing-tier-editor-head' },
           React.createElement('div', { className: 'uh-pricing-tier-editor-title' },
@@ -5193,7 +5344,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           return React.createElement('div', { className: 'uh-pricing-tier-editor uh-pricing-temporal-editor' }, header,
             React.createElement('div', { className: 'uh-pricing-tier-empty' }, view.temporalRulesUnavailable === true ? tr('该行已启用峰谷计划（', 'This row already uses a peak plan (') + view.temporalPolicyId + tr('），但运行中的宿主尚未提供规则内容；重启 DSH 后即可查看与编辑。', '), but the running host does not expose its rules yet; restart DSH to view and edit them.') : tr('未启用时段规则：所有请求都使用该行基础价。', 'No time-of-day rules: every request uses the row base rates.')))
         }
-        const effectiveFrom = pricingDateTextToUtc(draft.effectiveFromText, pricingTemporalShift(language))
+        const effectiveFrom = pricingTemporalDraftInstant(draft, draft.dateDisplayShift)
         const holidayDates = draft.holidaysEnabled === true ? pricingHolidayDatesFromText(draft.holidaysText) : null
         const rules = draft.rules.map((rule, ruleIndex) => {
           const windows = rule.windows.map((window, windowIndex) => React.createElement('div', { key: windowIndex, className: 'uh-pricing-temporal-window' },
@@ -5227,7 +5378,7 @@ body[data-ds-dark-theme] .uh-side-modal, body[data-ds-dark-theme] .uh-side-dialo
           React.createElement('div', { className: 'uh-pricing-tier-empty' }, tr('谷时段（未命中规则）使用该行基础价，峰时段使用规则费率；周几与时间均为北京时间（UTC+8）。', 'Off-peak (no rule match) uses the row base rates, peak uses the rule rates. Weekdays and times are UTC.')),
           React.createElement('div', { className: 'uh-pricing-temporal-fields' },
             React.createElement('label', {}, React.createElement('span', {}, tr('策略 ID', 'Policy ID')), React.createElement('input', { type: 'text', value: draft.policyId, disabled: pricingBusy, onChange: (event) => applyTemporalDraft(view, Object.assign(pricingTemporalDraftClone(draft), { policyId: event.target.value })) })),
-            React.createElement('label', {}, React.createElement('span', {}, tr('生效起点（北京时间，留空 = 全部历史）', 'Effective from (UTC, empty = all history)')), React.createElement('input', { type: 'date', value: draft.effectiveFromText, disabled: pricingBusy, onChange: (event) => applyTemporalDraft(view, Object.assign(pricingTemporalDraftClone(draft), { effectiveFromText: event.target.value })) })),
+            React.createElement('label', {}, React.createElement('span', {}, tr('生效起点（北京时间，留空 = 全部历史）', 'Effective from (UTC, empty = all history)')), React.createElement('input', { type: 'date', value: draft.effectiveFromText, disabled: pricingBusy, onChange: (event) => applyTemporalDraft(view, pricingTemporalDraftSetDate(draft, event.target.value, draft.dateDisplayShift)) })),
           ),
           effectiveFrom !== null && effectiveFrom > 0 ? React.createElement('div', { className: 'uh-pricing-warning' }, tr('该时刻之前的用量没有可用档位，会失败关闭为未计价。', 'Usage before this instant has no applicable band and fails closed as unpriced.')) : null,
           React.createElement('div', { className: 'uh-pricing-temporal-holidays' },

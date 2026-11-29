@@ -674,7 +674,7 @@ test('skips a clean session flush and writes only after a dirty event', async ()
 })
 
 
-test('retries a failed ledger write on the next dirty flush', async () => {
+test('confirms startup persistence before clearing the source dirty epoch on flush', async () => {
   const eventTime = Date.now() - 60 * 1000
   const events = [usageEvent(eventTime, 1, 1, { inputTokens: 10, outputTokens: 20 }, 1)]
   const storage = {
@@ -707,14 +707,32 @@ test('retries a failed ledger write on the next dirty flush', async () => {
   })
   await waitForScan(app)
   await waitForLedgerWrite()
-  assert.equal(storage.ledgerWrites.length, 1)
+  const expectedValues = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0, reasoning: 0 }
+  const assertDurableUsage = () => {
+    const record = storage.records.sessions['s-retry']
+    assert.equal(record.usage.length, 1)
+    assert.deepEqual(record.usage[0].values, expectedValues)
+    assert.equal(record.usage[0].cost.total, '0')
+    assert.equal(record.usage[0].cost.status, 'unpriced')
+  }
+  // The failed source write is followed by the startup cost persistence acknowledgement.
+  assert.equal(storage.ledgerWrites.length, 2)
+  assertDurableUsage()
   await app.listeners['session/flush'][0]({ id: 's-retry', header: { id: 's-retry', cwd: 'C:\\retry' }, events })
   await waitForLedgerWrite()
-  assert.equal(storage.ledgerWrites.length, 2)
+  assert.equal(storage.ledgerWrites.length, 3)
+  assertDurableUsage()
   assert.ok(storage.records.sessions['s-retry'])
   await app.listeners['session/flush'][0]({ id: 's-retry', header: { id: 's-retry', cwd: 'C:\\retry' }, events })
   await waitForLedgerWrite()
-  assert.equal(storage.ledgerWrites.length, 2)
+  assert.equal(storage.ledgerWrites.length, 3)
+  assertDurableUsage()
+  // Durable facts are checked before the potentially self-healing query.
+  const stats = (await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))).json()
+  assert.deepEqual(Object.fromEntries(Object.keys(expectedValues).map(key => [key, stats.totals[key]])), expectedValues)
+  assert.equal(stats.totals.cost.total, '0')
+  assert.equal(stats.totals.cost.unpricedCalls, 1)
+  assert.equal(stats.totals.cost.pricedCalls + stats.totals.cost.unpricedCalls + stats.totals.cost.ambiguousCalls + stats.totals.cost.unsupportedCalls, 1)
 })
 
 test('exposes structured token semantics in the API snapshot', async () => {

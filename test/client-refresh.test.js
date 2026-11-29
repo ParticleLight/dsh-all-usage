@@ -10,8 +10,8 @@ assert.notEqual(start, -1, 'refresh helper start must exist')
 assert.notEqual(end, -1, 'refresh helper end must exist')
 
 const context = {}
-vm.runInNewContext(source.slice(start, end) + '\nglobalThis.__refreshHelpers = { createRequestGate, snapshotVersion, queryVersion, statusRefreshKind, retryDelayFor }', context)
-const { createRequestGate, snapshotVersion, queryVersion, statusRefreshKind, retryDelayFor } = context.__refreshHelpers
+vm.runInNewContext(source.slice(start, end) + '\nglobalThis.__refreshHelpers = { createRequestGate, createLifecycleGate, snapshotVersion, queryVersion, statusRefreshKind, retryDelayFor }', context)
+const { createRequestGate, createLifecycleGate, snapshotVersion, queryVersion, statusRefreshKind, retryDelayFor } = context.__refreshHelpers
 
 const pricingStart = source.indexOf('    function pricingDraftOf')
 const pricingEnd = source.indexOf('    function pricingModelKey')
@@ -392,7 +392,7 @@ test('renders cost totals, pricing status, and the merged price table controls',
   assert.match(source, /pricingModelSearchTimerRef/)
   assert.ok(source.includes('const timerId = setTimeout(() => {'))
   assert.ok(source.includes('clearTimeout(previousTimer)'))
-  assert.ok(source.includes('if (pricingSearchEpochRef.current !== searchEpoch) return'))
+  assert.ok(source.includes('if (!lifecycle.isCurrent(epoch) || pricingSearchEpochRef.current !== searchEpoch) return'))
   assert.ok(source.includes('pricingModelSearchSeqRef.current[key] !== nextSeq'))
   assert.doesNotMatch(source, /shiftIndexedMap/)
   assert.doesNotMatch(source, /selectPricingUsedModel/)
@@ -467,7 +467,9 @@ test('renders cost totals, pricing status, and the merged price table controls',
   assert.match(source, /tabIndex: cell\.date === tabbableDate \? 0 : -1/)
   assert.match(source, /onKeyDown: \(event\) => onCellKeyDown\(event, index, cellTotal\)/)
   assert.match(source, /'aria-label': tr\('使用热力图日历：方向键浏览，回车查看当日明细'/)
-  assert.ok(source.includes('pricingUtcToDateText(policy.effectiveFrom, shiftMinutes)'))
+  assert.ok(source.includes('pricingUtcToDateText(originalInstant, shift)'))
+  assert.ok(source.includes('dateMeta: { originalInstant, edited: false'))
+  assert.ok(source.includes('pricingTemporalDraftSetDate(draft, event.target.value, draft.dateDisplayShift)'))
   assert.ok(source.includes('该时刻之前的用量没有可用档位，会失败关闭为未计价。'))
   assert.match(source, /pricingTierBandLabel/)
   assert.match(source, /pricingSemanticsLabel/)
@@ -488,7 +490,7 @@ test('renders cost totals, pricing status, and the merged price table controls',
   // Every write goes through the capability refresh wrapper, and a rejected
   // write is reported as a stale capability rather than a permission error.
   assert.match(source, /const writeWithFreshToken = \(send, onSuccess, onFailure\) => \{/)
-  assert.match(source, /reason\.status !== 403\) \{ onFailure\(reason\); return Promise\.resolve\(\) \}/)
+  assert.match(source, /reason\.status !== 403\) \{ failure\(reason\); return Promise\.resolve\(\) \}/)
   assert.match(source, /const retry = \(reason\) => \{/)
   assert.ok(source.includes("setPricingError(writeFailureCode(reason, 'save'))"))
   assert.doesNotMatch(source, /stats\.requestToken/)
@@ -984,7 +986,7 @@ function mountRefreshEffect() {
   const context = {
     createRequestGate, queryVersion, statusRefreshKind, retryDelayFor, pricingDraftAfterSync,
     React: { useCallback: (fn) => fn, useEffect: (fn) => { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup) } },
-    statsGate: createRequestGate(), statusGate: createRequestGate(), balanceGate: createRequestGate(), pricingGate: createRequestGate(),
+    lifecycle: createLifecycleGate(), statsGate: createRequestGate(), statusGate: createRequestGate(), balanceGate: createRequestGate(), queryGate: createRequestGate(), recordsGate: createRequestGate(), pricingGate: createRequestGate(),
     getStats: () => request('snapshot'), getStatus: () => request('status'), getBalance: (...args) => request('balance', args), getPricing: () => request('pricing'),
     setStats: (data) => { state.stats = data }, setStatus: (data) => { state.status = data; state.statusPublications += 1 },
     setBalance: (data) => { state.balance = data }, setStatsError: (value) => { state.statsError = value }, setLastStatsAt() {},
@@ -994,7 +996,7 @@ function mountRefreshEffect() {
     pricingOpenRef: { current: true }, pricingSaving: false, pricingSyncing: false, pricingSyncSaving: false,
     invalidatePricingSearches() {}, refreshPricingPanelRef: { current() {} },
     refreshVersionRef: { current() {} }, refreshRef: { current() {} }, refreshStatsRef: { current() {} },
-    requestTokenRef: { current: '' }, pricingModelSearchTimerRef: { current: {} },
+    requestTokenRef: { current: '' }, pricingModelSearchTimerRef: { current: {} }, pricingModelSearchSeqRef: { current: {} }, pricingSearchEpochRef: { current: 0 },
     timer: { interval: (callback, ms) => { const item = { callback, ms, cancelled: false }; intervals.push(item); return () => { item.cancelled = true } } },
     setTimeout: (callback, ms) => { const id = retries.size + 1; retries.set(id, { callback, ms }); return id },
     clearTimeout: (id) => retries.delete(id),

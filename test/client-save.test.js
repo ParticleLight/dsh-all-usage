@@ -46,7 +46,7 @@ function harness(fetcher, options = {}) {
   }
   const code = between('    function createRequestGate', '    function rangeFilenamePart') + '\n' +
     between('    const getStats =', '    // Fetches one year of the Chinese holiday arrangement') + '\n' +
-    'const pricingGate = createRequestGate();\n' +
+    'const lifecycle = createLifecycleGate(); lifecycle.mount(); const pricingGate = createRequestGate();\n' +
     between('      const writeWithFreshToken =', '      // ---------- cost settings:') + '\n' +
     between('      const savePricingSettings =', '      const syncPricingNow =') +
     '\nglobalThis.api = { saveAlias, saveAllAliases, savePricingSettings, writeWithFreshToken, setAliasRpc, setPricingRpc }'
@@ -243,5 +243,31 @@ test('a failure requires explicit receipt flags before claiming the settings wer
     await h.saveAlias('a', 'new-a')
     await settle()
     assert.equal(aliasAlert(h.state), 'Workspace aliases could not be saved; your edits were kept. Retry saving.', JSON.stringify(flags))
+  }
+})
+
+test('pricing ledger-incomplete receipt preserves edits and reports saved configuration accurately', async () => {
+  const failure = { ok: false, messageCode: 'reestimate-incomplete', stage: 'pricing', applied: true, persisted: true, reestimated: false }
+  const h = harness(async () => response(failure, 503))
+  const draft = h.state.pricingDraft
+  await assert.rejects(h.setPricingRpc({}, true, 'token-a'), (error) => error.status === 503 && error.persisted === true && error.reestimated === false && error.stage === 'pricing')
+  h.savePricingSettings(true)
+  await settle()
+  assert.equal(h.state.pricingError, 'reestimate-incomplete')
+  assert.equal(h.state.pricingDraft, draft)
+  assert.equal(h.state.pricingOpen, true)
+  assert.equal(h.state.reset, undefined)
+  assert.equal(h.state.refreshes, 0)
+  const context = { tr: (zh, en) => en }
+  vm.runInNewContext(between('      const pricingErrorMessage =', '      const pricingSourceLabel =') + '\nglobalThis.message = pricingErrorMessage', context)
+  assert.equal(context.message(h.state.pricingError), 'Settings were saved, but cost re-estimation is not complete. Retry to confirm the ledger write.')
+})
+
+test('ledger-incomplete wording requires all completion receipt flags', async () => {
+  for (const flags of [{}, { applied: true }, { persisted: true, reestimated: false }, { applied: true, persisted: false, reestimated: false }, { applied: true, persisted: true, reestimated: true }]) {
+    const h = harness(async () => response({ ok: false, messageCode: 'reestimate-incomplete', ...flags }, 503))
+    h.savePricingSettings(true)
+    await settle()
+    assert.equal(h.state.pricingError, 'save', JSON.stringify(flags))
   }
 })

@@ -397,6 +397,94 @@ async function postPricing(app, token, payload) {
   return call(app, '/api/all-usage/pricing', makeRequest('POST', { host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080', 'x-all-usage-request-token': token }, JSON.stringify(payload)))
 }
 
+test('same-value HTTP repricing waits for durable debt across repeated EIO and restart', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'all-usage-pricing-debt-'))
+  const sid = 's-pricing-debt'
+  let failWrites = false
+  let costWrites = 0
+  const unit = {
+    global: { pricing: { catalogEntries: [], sync: { autoEnabled: false } } },
+    records: { sessions: { __all_usage_ledger_meta__: { version: 1, migratedAt: 1 } } },
+    tableDir() { return directory },
+    async loadAll() { return { global: structuredClone(this.global), tables: structuredClone(this.records) } },
+    async putRecord(table, key, value) {
+      if (key === sid) {
+        costWrites += 1
+        if (failWrites) throw Object.assign(new Error('fixture persistent write failure'), { code: 'EIO' })
+      }
+      await writeFile(join(directory, key + '.json'), JSON.stringify({ version: 0, record: value }))
+      this.records[table][key] = structuredClone(value)
+    },
+    async setGlobal(value) { this.global = structuredClone(value) },
+    async close() {},
+  }
+  const options = {
+    withStorage: true,
+    storage: unit,
+    workspaces: [{ id: 'ws-pricing-debt', path: 'C:/pricing-debt', title: 'Debt' }],
+    sessions: [{ header: { id: sid, cwd: 'C:/pricing-debt' } }],
+    events: new Map([[sid, [usageEvent(MONDAY_OFF, 1, 1, { inputTokens: 1000000, outputTokens: 500000 }, 0)]]]),
+  }
+  const raw = async () => JSON.parse(await readFile(join(directory, sid + '.json'), 'utf8')).record
+  const sourceFacts = (record) => {
+    const result = structuredClone(record)
+    delete result.updatedAt
+    for (const row of result.usage) delete row.cost
+    return result
+  }
+  let app
+  let restarted
+  try {
+    app = await createApp(options)
+    const initial = (await waitForScan(app)).json()
+    await waitForLedgerWrite()
+    const durableBefore = await raw()
+    assert.equal(durableBefore.usage[0].cost.status, 'unpriced')
+    const payload = { pricing: { catalogEntries: [V4_FLASH], sync: { autoEnabled: false } }, backfill: true }
+    failWrites = true
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const writesBefore = costWrites
+      const result = await postPricing(app, initial.requestToken, payload)
+      // Inspect the medium before any query that could repair a projection.
+      assert.deepEqual(await raw(), durableBefore)
+      assert.ok(costWrites > writesBefore, 'the storage owner attempted durable acknowledgement')
+      assert.equal(result.status, 503)
+      assert.equal(result.json().persisted, true, 'the independent pricing configuration was saved')
+      assert.equal(result.json().reestimated, false)
+      assert.equal(result.json().messageCode, 'reestimate-incomplete')
+      assert.equal(result.json().backfill.priced, attempt === 0 ? 1 : 0)
+      const summary = (await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))).json()
+      assert.equal(summary.totals.cost.total, '0.55')
+      assert.equal(summary.totals.cost.pricedCalls, 1)
+      assert.deepEqual(await raw(), durableBefore, 'a read does not fake durable completion')
+    }
+    failWrites = false
+    const writesBefore = costWrites
+    const recovered = await postPricing(app, initial.requestToken, payload)
+    const durable = await raw()
+    assert.equal(costWrites - writesBefore, 1)
+    assert.equal(durable.usage[0].cost.total, '0.55')
+    assert.deepEqual(sourceFacts(durable), sourceFacts(durableBefore))
+    assert.equal(recovered.status, 200)
+    assert.equal(recovered.json().reestimated, true)
+    assert.equal(recovered.json().backfill.priced, 0, 'the storage acknowledgement adds no second cost delta')
+    for (const cleanup of app.cleanups.reverse()) await cleanup()
+    app = undefined
+    restarted = await createApp(options)
+    const restoredRaw = await raw()
+    assert.equal(restoredRaw.usage[0].cost.total, '0.55')
+    const restored = (await waitForScan(restarted)).json()
+    assert.equal(restored.totals.cost.total, '0.55')
+    assert.equal(restored.totals.cost.pricedCalls, 1)
+    assert.deepEqual(sourceFacts(await raw()), sourceFacts(durableBefore))
+  } finally {
+    failWrites = false
+    if (app !== undefined) for (const cleanup of app.cleanups.reverse()) await cleanup()
+    if (restarted !== undefined) for (const cleanup of restarted.cleanups.reverse()) await cleanup()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 test('a final message crossing the peak boundary never reuses the chunk price', async () => {
   const app = await createApp({
     withStorage: true,
@@ -410,7 +498,8 @@ test('a final message crossing the peak boundary never reuses the chunk price', 
   await waitForScan(app)
   const snapshot = (await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))).json()
   const token = snapshot.requestToken
-  await postPricing(app, token, { pricing: { catalogEntries: [V4_FLASH] }, backfill: true })
+  const saved = await postPricing(app, token, { pricing: { catalogEntries: [V4_FLASH] }, backfill: true })
+  assert.equal(saved.status, 200, JSON.stringify({ response: { ok: saved.json().ok, reestimated: saved.json().reestimated, backfill: saved.json().backfill }, raw: app.storageUnit.records.sessions['s-x'] }))
   await waitForScan(app, (body) => body.totals.cost.pricedCalls === 1)
   const dateText = snapshot.byDay[0].date
   const request = makeRequest('GET', { host: '127.0.0.1:3080' })

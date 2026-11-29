@@ -73,8 +73,12 @@ for (const operation of ['update', 'sync']) {
       let pins = 0
       let reads = 0
       const { runtime, state } = makeRuntime(async () => {}, {
-        pinRecord() { pins += 1; return () => { pins -= 1 } },
-        async recordFor() { reads += 1; readStarted.resolve(); await readGate.promise; return { usage: [] } },
+        async readCostSnapshot() {
+          reads += 1; pins += 1; readStarted.resolve()
+          try { await readGate.promise; return { facts: { generation: 0, rows: [], contextTimes: [] }, currentCosts: [], expectedFact: {} } }
+          finally { pins -= 1 }
+        },
+        async commitCostPatch() { return { code: 'NOOP', accepted: false, applied: 0, appliedKeys: [], persisted: true, dirty: false } },
         async drainLedgerWrites() {},
       })
       state.perSession.set('s-1', { keys: new Map() })
