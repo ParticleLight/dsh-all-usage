@@ -41,7 +41,7 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
     saved: [],
     records: { sessions: {} },
     async loadAll() {
-      return { global: {}, tables: this.records }
+      return { global: { pricing: { sync: { autoEnabled: false } } }, tables: this.records }
     },
     async putRecord(table, key, value) {
       if (!this.records[table]) this.records[table] = {}

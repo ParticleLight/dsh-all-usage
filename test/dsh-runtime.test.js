@@ -217,6 +217,11 @@ async function runRuntimeSmoke(runtime) {
     await root.plugin(modules.storage.default || modules.storage)
     await root.plugin(modules.storageJson, { root: join(scratch, 'storages') })
     await root.plugin(modules.storageDomain, { backend: 'json' })
+    // This smoke covers host/storage lifecycle; price scheduling has dedicated tests.
+    // Persist the opt-out before webServer satisfies the plugin's final dependency.
+    const pricingSeed = await root.get('storage').backend.get('json').kv.open({ name: 'all_usage_pricing', version: 0, tables: [], hasGlobal: true })
+    await pricingSeed.setGlobal({ pricing: { sync: { autoEnabled: false } } })
+    await pricingSeed.close()
     await root.plugin(modules.sessionPersistenceJsonl.default || modules.sessionPersistenceJsonl, {
       root: join(scratch, 'sessions'),
       compression: 'none',

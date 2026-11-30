@@ -42,7 +42,7 @@ async function createApp(t, disk) {
   const routes = new Map(), units = new Map(), cleanups = []
   let failPricingSave = false
   const unitFor = name => {
-    if (!units.has(name)) units.set(name, { global: {}, records: {}, async loadAll() { return structuredClone({ global: this.global, tables: this.records }) }, async putRecord(table, key, value) { if (!this.records[table]) this.records[table] = {}; this.records[table][key] = structuredClone(value) }, async setGlobal(value) { if (name === 'all_usage_pricing' && failPricingSave) throw Object.assign(new Error('gd-http-injected-config-save'), { code: 'EIO' }); this.global = structuredClone(value) }, async close() {} })
+    if (!units.has(name)) units.set(name, { global: name === 'all_usage_pricing' ? { pricing: { sync: { autoEnabled: false } } } : {}, records: {}, async loadAll() { return structuredClone({ global: this.global, tables: this.records }) }, async putRecord(table, key, value) { if (!this.records[table]) this.records[table] = {}; this.records[table][key] = structuredClone(value) }, async setGlobal(value) { if (name === 'all_usage_pricing' && failPricingSave) throw Object.assign(new Error('gd-http-injected-config-save'), { code: 'EIO' }); this.global = structuredClone(value) }, async close() {} })
     return units.get(name)
   }
   const server = createServer((req, res) => { const pathname = new URL(req.url, 'http://localhost').pathname; const handler = routes.get(pathname) ?? (pathname === '/api/all-usage' || pathname.startsWith('/api/all-usage/') ? routes.get('/api/all-usage') : undefined); if (!handler) { res.statusCode = 404; res.end(); return }; Promise.resolve().then(() => handler(req, res)).catch(error => { res.statusCode = 500; res.end(JSON.stringify({ message: error.message })) }) })
@@ -93,7 +93,7 @@ function createDiskBackend(root) {
     }
     const path = join(root, descriptor.name + '.json')
     return {
-      async loadAll() { return await json(path) || { global: {}, tables: {} } },
+      async loadAll() { return await json(path) || { global: descriptor.name === 'all_usage_pricing' ? { pricing: { sync: { autoEnabled: false } } } : {}, tables: {} } },
       async setGlobal(value) { await mkdir(root, { recursive: true }); await writeFile(path, JSON.stringify({ global: value, tables: {} }), 'utf8') },
       async close() {},
     }

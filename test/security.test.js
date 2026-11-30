@@ -312,6 +312,8 @@ test('preserves a deletion hint that arrives during the baseline scan', async ()
   const firstList = new Promise((resolve) => { resolveFirstList = resolve })
   let listCalls = 0
   const app = await createApp({
+    // Use the fixture's persisted pricing opt-out while holding the baseline open.
+    withStorage: true,
     workspaces: [{ id: 'ws-1', path: 'C:\\repo', title: 'Repo', sessionIds: ['s-1', 's-2'] }],
     listSessions: () => {
       listCalls += 1

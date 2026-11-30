@@ -53,7 +53,7 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
   const listeners = {}
   const storageUnit = storageUnitOverride || {
     saved: [],
-    global: {},
+    global: { pricing: { sync: { autoEnabled: false } } },
     records: { sessions: {} },
     async loadAll() {
       return { global: this.global || {}, tables: this.records }
