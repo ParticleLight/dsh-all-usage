@@ -296,9 +296,13 @@ npm run check:pack
 
 ## 状态与更新
 
-当前最新发布版本为 `v1.2.5`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.5)｜npm：`npm i dsh-all-usage@1.2.5`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前最新发布版本为 `v1.2.6`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.6)｜npm：`npm i dsh-all-usage@1.2.6`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-### 最近发布：v1.2.5
+### 最近发布：v1.2.6
+
+- **修复左侧边栏顶部栏位置**：滚动时贴合页面顶部，并保留窗口标题栏避让。
+
+### v1.2.5
 
 - **三种显示位置、八种界面语言**：可选底侧边栏、左侧边栏或均显示，选择会记住。
 - **人民币／美元显示**：DeepSeek 余额中文显示人民币，其他七种语言显示美元；估算成本可选 CNY 或 USD，换算仅影响显示，模型价格与账本成本仍为 USD。

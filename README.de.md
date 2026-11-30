@@ -297,9 +297,13 @@ npm run check:pack
 
 ## Status und Updates
 
-Die neueste veröffentlichte Version ist `v1.2.5` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.5) | npm: `npm i dsh-all-usage@1.2.5`). Die vollständige Entwicklungs- und Versionshistorie steht in [CHANGELOG.md](CHANGELOG.md).
+Die neueste veröffentlichte Version ist `v1.2.6` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.6) | npm: `npm i dsh-all-usage@1.2.6`). Die vollständige Entwicklungs- und Versionshistorie steht in [CHANGELOG.md](CHANGELOG.md).
 
-### Zuletzt veröffentlicht: v1.2.5
+### Zuletzt veröffentlicht: v1.2.6
+
+- **Position der Werkzeugleiste in der linken Seitenleiste korrigiert**: Sie bleibt beim Scrollen oben und berücksichtigt den Platz für die Fenstertitelleiste.
+
+### v1.2.5
 
 - **Drei Anzeigeorte und acht Oberflächensprachen**: unten in der Seitenleiste, in der linken Seitenleiste oder an beiden Stellen; die Auswahl wird gespeichert.
 - **Anzeige in CNY/USD**: Das DeepSeek-Guthaben erscheint auf Chinesisch in CNY und in den anderen sieben Sprachen in USD; geschätzte Kosten lassen sich in CNY oder USD anzeigen. Die Umrechnung betrifft nur die Anzeige, Modellpreise und Ledger-Kosten bleiben in USD.

@@ -3431,9 +3431,12 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-page { gap:18px; max-width:1160px; margin:0 auto; padding:12px 2px 34px; font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif; }
 /* Left-panel surface: the frame hands the main column a flex box with min-height:0,
    so the page itself scrolls and keeps the window title-bar clearance. */
-.uh-panel-page { display:flex; flex-direction:column; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:calc(28px + var(--dsh-frame-top-clearance, 0px)) 28px 24px; }
-.uh-panel-page .uh-page { width:100%; padding-top:0; }
-@media (max-width: 760px) { .uh-panel-page { padding:calc(20px + var(--dsh-frame-top-clearance, 0px)) 16px 20px; } }
+.uh-panel-page { display:flex; flex-direction:column; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 28px 24px; }
+/* Keep initial spacing in the content: scroll-container padding also offsets sticky children.
+   The Windows frame already reserves its caption height; only unreserved clearance remains. */
+.uh-panel-page .uh-page { width:100%; padding-top:max(28px, calc(28px + var(--dsh-frame-top-clearance, 0px) - var(--dsh-frame-chrome-top, 0px))); }
+.uh-panel-page .uh-head { top:max(0px, calc(var(--dsh-frame-top-clearance, 0px) - var(--dsh-frame-chrome-top, 0px))); }
+@media (max-width: 760px) { .uh-panel-page { padding:0 16px 20px; } .uh-panel-page .uh-page { padding-top:max(20px, calc(20px + var(--dsh-frame-top-clearance, 0px) - var(--dsh-frame-chrome-top, 0px))); } }
 /* The toolbar is a rounded card of its own: as a full-bleed rectangle with a hard bottom
    border it read as a square white block sitting inside the rounded sheet. */
 .uh-head { position:sticky; top:16px; z-index:20; margin:0 -2px; padding:14px 12px; border:0; border-radius:18px; background:linear-gradient(color-mix(in srgb, var(--dsw-alias-bg-base) 88%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 88%, transparent)), var(--dsw-alias-bg-layer-1, #1a1c20); box-shadow:0 1px 2px rgba(0,0,0,.06), 0 12px 26px -18px rgba(0,0,0,.32); }

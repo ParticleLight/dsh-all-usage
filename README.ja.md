@@ -297,9 +297,13 @@ npm run check:pack
 
 ## ステータスと更新
 
-現在の最新リリースは `v1.2.5`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.5)｜npm：`npm i dsh-all-usage@1.2.5`）。開発とリリースの全履歴は [CHANGELOG.md](CHANGELOG.md) を参照。
+現在の最新リリースは `v1.2.6`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.6)｜npm：`npm i dsh-all-usage@1.2.6`）。開発とリリースの全履歴は [CHANGELOG.md](CHANGELOG.md) を参照。
 
-### 最新公開版: v1.2.5
+### 最新公開版: v1.2.6
+
+- **左側サイドバーのツールバー位置を修正**：スクロール時は上端に固定し、ウィンドウのタイトルバー用の余白を維持します。
+
+### v1.2.5
 
 - **3 つの表示位置と 8 種類の UI 言語**：サイドバー下部、左側のサイドバー、両方から選択でき、設定は記憶されます。
 - **人民元／米ドル表示**：DeepSeek の残高は中国語では CNY、ほかの 7 言語では USD で表示します。推定コストは CNY／USD を選択できます。換算は表示のみで、モデル単価と台帳コストは USD のままです。

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.6（2026-11-30）
+
+### 修复
+
+- **左侧边栏顶部栏不再悬在内容中间** —— 修正滚动后的吸顶位置，保留窗口标题栏避让。
+
+### Fixes
+
+- **The left-sidebar toolbar stays at the top while scrolling** — correct its sticky offset while preserving window title-bar clearance.
+
 ## v1.2.5（2026-11-30）
 ### 新功能
 
