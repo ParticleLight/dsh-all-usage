@@ -84,6 +84,7 @@ const expected = [
   'lib/archive.js',
   'lib/records-cache.js',
   'lib/balance.js',
+  'lib/exchange-rate.js',
   'lib/client.js',
   'lib/http.js',
   'lib/index.js',

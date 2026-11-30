@@ -32,8 +32,11 @@ function harness(fetcher) {
   return { state, ...context.api }
 }
 function display(balance, language = 'en') {
-  const context = { balance, language, money: (currency, value) => currency + ' ' + value }
-  vm.runInNewContext(localeHelperSource(source) + '\nconst tr = (zh, en) => pick(language, zh, en);\n' +
+  const context = { balance, language, exchangeRate: null, money: (currency, value) => currency + ' ' + value }
+  vm.runInNewContext(localeHelperSource(source) + '\n' +
+    between('    function referenceRateOf(', '    function costDisplay(') + '\n' +
+    'const balanceDisplay = balanceMoneyDisplay(balance && balance.status === "ok" ? balance.currencies : [], language, exchangeRate);\n' +
+    'const tr = (zh, en) => pick(language, zh, en);\n' +
     between("      let balanceValue = '—'", '      // brandKey renders') + '\nglobalThis.result = { value: balanceValue, sub: balanceSub }', context)
   return context.result
 }

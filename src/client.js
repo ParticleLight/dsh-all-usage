@@ -512,10 +512,11 @@ window.__ModuleLoader__.load({
       return React.createElement(React.Fragment, null, value, magnitude ? React.createElement('span', { className: 'uh-unit' }, magnitude) : null)
     }
     function money(currency, n, language, places) {
-      if (n === null || n === undefined) return '—'
+      const numeric = typeof n === 'number' ? n : typeof n === 'string' && n.trim() !== '' ? Number(n) : NaN
+      if (!Number.isFinite(numeric)) return '—'
       const sym = currency === 'CNY' ? '¥' : currency === 'USD' ? '$' : currency + ' '
       const digits = Number.isFinite(places) ? places : 4
-      return sym + n.toLocaleString(intlLocale(language), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+      return sym + numeric.toLocaleString(intlLocale(language), { minimumFractionDigits: digits, maximumFractionDigits: digits })
     }
     function decimalParts(value) {
       const raw = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim().toLowerCase() : ''
@@ -577,11 +578,55 @@ window.__ModuleLoader__.load({
       target.unsupportedCalls += value.unsupportedCalls
       return target
     }
-    function costDisplay(row, language) {
+    function referenceRateOf(exchangeRate) {
+      if (!exchangeRate || !['ok', 'stale'].includes(exchangeRate.status) || exchangeRate.base !== 'USD' || exchangeRate.quote !== 'CNY') return null
+      const raw = exchangeRate.rate
+      const rate = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN
+      return Number.isFinite(rate) && rate > 0 ? rate : null
+    }
+    // Display conversion never feeds the USD ledger, model rates or pricing rules.
+    function convertDisplayAmount(value, sourceCurrency, targetCurrency, exchangeRate) {
+      const numeric = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN
+      const original = { currency: sourceCurrency, amount: Number.isFinite(numeric) ? numeric : null, converted: false, available: false }
+      if (original.amount === null) return original
+      if (sourceCurrency === targetCurrency) return Object.assign({}, original, { available: true })
+      if (!['USD', 'CNY'].includes(sourceCurrency) || !['USD', 'CNY'].includes(targetCurrency)) return original
+      const rate = referenceRateOf(exchangeRate)
+      if (rate === null) return original
+      const amount = sourceCurrency === 'USD' ? numeric * rate : numeric / rate
+      return Number.isFinite(amount) ? { currency: targetCurrency, amount, converted: true, available: true } : original
+    }
+    function exchangeRateNotice(exchangeRate, language) {
+      if (exchangeRate === null || exchangeRate === undefined) return pick(language, '正在加载参考汇率…', 'Loading reference exchange rate…')
+      if (referenceRateOf(exchangeRate) === null) return pick(language, '汇率暂不可用，显示原币种。', 'Exchange rate unavailable; showing original currency.')
+      return exchangeRate.status === 'stale' ? pick(language, '正在使用缓存的参考汇率。', 'Using a cached reference exchange rate.') : ''
+    }
+    function exchangeRateCaption(exchangeRate, language) {
+      if (referenceRateOf(exchangeRate) === null) return exchangeRateNotice(exchangeRate, language)
+      const rate = pickFormat(language, '参考汇率：1 USD = {rate} CNY · {date}', 'Reference rate: 1 USD = {rate} CNY · {date}', { rate: exchangeRate.rate, date: exchangeRate.date })
+      return rate + ' · ' + pick(language, 'ECB 参考汇率（由 Frankfurter 提供）', 'ECB reference rates via Frankfurter')
+    }
+    function balanceMoneyDisplay(currencies, language, exchangeRate) {
+      const list = Array.isArray(currencies) ? currencies.filter((item) => item && typeof item.currency === 'string') : []
+      const target = language === 'zh' ? 'CNY' : 'USD'
+      const primary = list.find((item) => item.currency === target) || list.find((item) => ['USD', 'CNY'].includes(item.currency)) || list[0]
+      if (!primary) return { value: '—', sub: '', needsRate: false }
+      const total = convertDisplayAmount(primary.total, primary.currency, target, exchangeRate)
+      const needsRate = primary.currency !== target && ['USD', 'CNY'].includes(primary.currency)
+      const granted = convertDisplayAmount(primary.granted, primary.currency, total.currency, exchangeRate)
+      const toppedUp = convertDisplayAmount(primary.toppedUp, primary.currency, total.currency, exchangeRate)
+      let sub = total.amount === null ? '' : pick(language, '赠送 ', 'Granted ') + money(total.currency, granted.amount, language, 2) + ' · ' + pick(language, '充值 ', 'Top-up ') + money(total.currency, toppedUp.amount, language, 2)
+      const notice = needsRate ? exchangeRateNotice(exchangeRate, language) : ''
+      if (notice !== '') sub += (sub ? ' · ' : '') + notice
+      return { value: money(total.currency, total.amount, language, 2), sub, needsRate }
+    }
+    function costDisplay(row, language, display) {
       const value = costAggregate(row)
       if (value.pricedCalls <= 0) return '—'
       const numeric = Number(value.total)
-      return Number.isFinite(numeric) ? money(value.currency, numeric, language) : value.currency + ' ' + value.total
+      if (!Number.isFinite(numeric)) return value.currency + ' ' + value.total
+      const amount = display ? convertDisplayAmount(numeric, value.currency, normalizeCostCurrency(display.currency), display.exchangeRate) : { currency: value.currency, amount: numeric }
+      return money(amount.currency, amount.amount, language)
     }
     function costBandLabel(row, language) {
       const cost = row && row.cost && typeof row.cost === 'object' ? row.cost : {}
@@ -2241,7 +2286,7 @@ window.__ModuleLoader__.load({
           React.createElement('div', { className: 'uh-donut-visual' },
             React.createElement('svg', { className: 'uh-donut-svg', viewBox: '0 0 260 260', role: 'img', 'aria-label': props.title + ' ' + tokenDisplay(data.total, language) },
               React.createElement('circle', { cx, cy, r: (outerRadius + innerRadius) / 2, className: 'uh-donut-track', fill: 'none', strokeWidth: outerRadius - innerRadius, style: { stroke: 'var(--uh-donut-track)' } }),
-              data.segments.map((segment) => React.createElement('path', { key: 'donut-' + segment.index, d: donutArcLinePath(cx, cy, (outerRadius + innerRadius) / 2, segment.startAngle, segment.endAngle), className: 'uh-donut-segment' + (activeIndex === segment.index ? ' uh-active' : ''), fill: 'none', strokeWidth: outerRadius - innerRadius, strokeLinecap: 'butt', strokeLinejoin: 'round', pathLength: 1, style: { animationDelay: (segment.index * 90) + 'ms', stroke: segment.color }, tabIndex: 0, 'aria-label': segment.label + ' ' + tokenDisplay(segment.value, language) + ' ' + percentText(segment.percentage) + ' ' + costDisplay(segment.cost, language), onMouseEnter: (event) => { setActiveIndex(segment.index); updatePointer(event) }, onMouseMove: updatePointer, onMouseLeave: clearPointer, onFocus: () => { setActiveIndex(segment.index); schedulePointer({ fixed: true, left: 12, top: 12 }) }, onBlur: clearPointer })),
+              data.segments.map((segment) => React.createElement('path', { key: 'donut-' + segment.index, d: donutArcLinePath(cx, cy, (outerRadius + innerRadius) / 2, segment.startAngle, segment.endAngle), className: 'uh-donut-segment' + (activeIndex === segment.index ? ' uh-active' : ''), fill: 'none', strokeWidth: outerRadius - innerRadius, strokeLinecap: 'butt', strokeLinejoin: 'round', pathLength: 1, style: { animationDelay: (segment.index * 90) + 'ms', stroke: segment.color }, tabIndex: 0, 'aria-label': segment.label + ' ' + tokenDisplay(segment.value, language) + ' ' + percentText(segment.percentage) + ' ' + costDisplay(segment.cost, language, props.costDisplayOptions), onMouseEnter: (event) => { setActiveIndex(segment.index); updatePointer(event) }, onMouseMove: updatePointer, onMouseLeave: clearPointer, onFocus: () => { setActiveIndex(segment.index); schedulePointer({ fixed: true, left: 12, top: 12 }) }, onBlur: clearPointer })),
             ),
             activeSegment ? React.createElement('div', { ref: tooltipRef, className: 'uh-donut-tooltip', style: { visibility: 'hidden' } },
               React.createElement('span', { className: 'uh-donut-dot', style: { background: activeSegment.color } }),
@@ -2249,7 +2294,7 @@ window.__ModuleLoader__.load({
               React.createElement('div', {},
                 React.createElement('strong', {}, activeSegment.label),
                 React.createElement('span', {}, tokenDisplay(activeSegment.value, language) + ' · ' + percentText(activeSegment.percentage)),
-                React.createElement('span', { className: 'uh-donut-tooltip-cost' }, costDisplay(activeSegment.cost, language)),
+                React.createElement('span', { className: 'uh-donut-tooltip-cost' }, costDisplay(activeSegment.cost, language, props.costDisplayOptions)),
               ),
             ) : null,
             React.createElement('div', { className: 'uh-donut-center' },
@@ -2270,7 +2315,7 @@ window.__ModuleLoader__.load({
               ),
               React.createElement('div', { className: 'uh-donut-legend-metrics' },
                 React.createElement('span', {}, tokenDisplay(segment.value, language)),
-                React.createElement('span', { className: 'uh-donut-cost' }, costDisplay(segment.cost, language)),
+                React.createElement('span', { className: 'uh-donut-cost' }, costDisplay(segment.cost, language, props.costDisplayOptions)),
               ),
               React.createElement('strong', { className: 'uh-donut-percent' }, percentText(segment.percentage)),
             )),
@@ -2780,7 +2825,7 @@ window.__ModuleLoader__.load({
             React.createElement('div', { className: 'uh-record-num' }, fmtCompact(auditToken(row, 'cacheRead'))),
             React.createElement('div', { className: 'uh-record-num' }, fmtCompact(auditToken(row, 'cacheWrite'))),
             React.createElement('div', { className: 'uh-record-num' }, fmtCompact(auditToken(row, 'output'))),
-            React.createElement('div', { className: 'uh-record-num uh-cost-num' }, costDisplay(row, language), row.cost && (row.cost.pricingBand === 'peak' || row.cost.pricingBand === 'off-peak') ? React.createElement('small', { className: 'uh-record-band-badge' }, row.cost.pricingBand === 'peak' ? (pick(language, "峰", "Peak")) : (pick(language, "谷", "OFF"))) : null),
+            React.createElement('div', { className: 'uh-record-num uh-cost-num' }, costDisplay(row, language, props.costDisplayOptions), row.cost && (row.cost.pricingBand === 'peak' || row.cost.pricingBand === 'off-peak') ? React.createElement('small', { className: 'uh-record-band-badge' }, row.cost.pricingBand === 'peak' ? (pick(language, "峰", "Peak")) : (pick(language, "谷", "OFF"))) : null),
             React.createElement('div', { className: 'uh-record-source' }, auditSource(row)),
           )),
         ),
@@ -2801,13 +2846,13 @@ window.__ModuleLoader__.load({
           React.createElement('div', { className: 'uh-record-token-strip' },
             ['input', 'cacheRead', 'cacheWrite', 'output', 'reasoning'].map((key) => React.createElement('div', { key }, React.createElement('span', {}, key === 'cacheRead' ? tr('缓存命中', 'Cache read') : key === 'cacheWrite' ? tr('缓存写入', 'Cache write') : key === 'reasoning' ? tr('推理', 'Reasoning') : key === 'input' ? tr('输入', 'Input') : tr('输出', 'Output')), React.createElement('strong', {}, fmtCompact(auditToken(selected, key))))),
             React.createElement('div', { className: 'uh-record-token-total' }, React.createElement('span', {}, tr('总处理', 'Total')), React.createElement('strong', {}, fmtCompact(auditTotal(selected)))),
-            React.createElement('div', { className: 'uh-record-token-total' }, React.createElement('span', {}, tr('成本', 'Cost')), React.createElement('strong', {}, costDisplay(selected, language))),
+            React.createElement('div', { className: 'uh-record-token-total' }, React.createElement('span', {}, tr('成本', 'Cost')), React.createElement('strong', {}, costDisplay(selected, language, props.costDisplayOptions))),
           ),
         ) : null,
       )
     }
     function equalRecordsPanelProps(previous, next) {
-      return previous.visible === next.visible && previous.scopeLabel === next.scopeLabel && previous.scopeUtc === next.scopeUtc && previous.scopeAvailable === next.scopeAvailable && previous.loading === next.loading && previous.exporting === next.exporting && previous.error === next.error && previous.rows === next.rows && previous.selectedId === next.selectedId && previous.hasMore === next.hasMore && previous.language === next.language && previous.actionKey === next.actionKey
+      return previous.visible === next.visible && previous.scopeLabel === next.scopeLabel && previous.scopeUtc === next.scopeUtc && previous.scopeAvailable === next.scopeAvailable && previous.loading === next.loading && previous.exporting === next.exporting && previous.error === next.error && previous.rows === next.rows && previous.selectedId === next.selectedId && previous.hasMore === next.hasMore && previous.language === next.language && previous.costDisplayOptions === next.costDisplayOptions && previous.actionKey === next.actionKey
     }
     const MemoUsageRecordsPanel = React.memo(UsageRecordsPanel, equalRecordsPanelProps)
 
@@ -3045,6 +3090,8 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-pricing-note { color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.55; }
 .uh-pricing-toolbar { padding:10px 0; border-top:1px solid var(--dsw-alias-border-l1); border-bottom:1px solid var(--dsw-alias-border-l1); }
 .uh-pricing-switch { display:inline-flex; align-items:center; gap:7px; color:var(--dsw-alias-label-primary); font-size:12px; }
+.uh-pricing-currency-select { max-width:100%; min-height:30px; padding:4px 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:6px; background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); font:inherit; }
+.uh-pricing-currency-select:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 .uh-pricing-section { display:flex; flex-direction:column; gap:8px; }
 .uh-pricing-table-wrap { max-height:392px; overflow-x:hidden; overflow-y:scroll; scrollbar-gutter:stable; scrollbar-width:auto; scrollbar-color:var(--uh-scrollbar-thumb) var(--uh-scrollbar-track); border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background:var(--dsw-alias-bg-layer-2); }
 .uh-pricing-model-table { width:100%; min-width:1080px; border-collapse:collapse; table-layout:fixed; font-size:11px; }
@@ -3462,11 +3509,13 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-ios-summary-meta-value { margin-top:7px; color:var(--dsw-alias-label-primary); font-size:24px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .uh-ios-summary-meta-cost .uh-ios-summary-meta-value { color:var(--uh-donut-2); }
 .uh-ios-summary-meta-caption { margin-top:7px; color:var(--dsw-alias-label-secondary); font-size:11px; white-space:nowrap; }
+.uh-ios-summary-meta-caption.uh-currency-wrap { white-space:normal; overflow-wrap:anywhere; }
 .uh-ios-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
 .uh-ios-metric { min-width:0; min-height:80px; padding:10px 13px; border:1px solid var(--dsw-alias-border-l1); border-radius:14px; display:flex; flex-direction:column; justify-content:center; gap:6px; background:var(--dsw-alias-bg-layer-1); box-shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 20px rgba(0,0,0,.05); animation:uh-card-in .35s ease both; }
 .uh-ios-metrics > .uh-card { min-width:0; min-height:96px; padding:9px 13px; gap:2px; border:0; border-radius:14px; }
 .uh-ios-metrics > .uh-card .uh-card-value { min-width:0; font-size:20px; line-height:1.2; font-weight:700; white-space:nowrap; }
 .uh-ios-metrics > .uh-card .uh-card-sub { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.uh-ios-metrics > .uh-card.uh-currency-wrap .uh-card-sub { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
 .uh-ios-metrics > .uh-card:nth-child(-n+3) { justify-content:center; }
 .uh-ios-metric-label { display:flex; align-items:center; gap:8px; min-width:0; color:var(--dsw-alias-label-secondary); font-size:13px; font-weight:600; white-space:nowrap; }
 .uh-ios-metric-label .uh-line-icon { flex:none; }
@@ -3600,6 +3649,10 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
     const getBalance = (force, requestToken) => fetch('/api/all-usage/balance' + (force ? '?force=1' : ''), { headers: { accept: 'application/json', 'x-all-usage-request-token': requestToken } }).then((r) => {
       if (!r.ok) throw new Error('HTTP ' + r.status)
       return r.json()
+    })
+    const getExchangeRate = (force, requestToken) => fetch('/api/all-usage/exchange-rate' + (force ? '?force=1' : ''), { headers: { accept: 'application/json', 'x-all-usage-request-token': requestToken } }).then((response) => {
+      if (!response.ok) throw new Error('HTTP ' + response.status)
+      return response.json()
     })
     const readWriteResponse = async (response) => {
       let data = null
@@ -3863,6 +3916,41 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       return [language, changeLanguage]
     }
 
+    // Display currency is a local preference, shared by both live surfaces.
+    const COST_CURRENCY_KEY = 'dsh-all-usage.cost-currency'
+    let costCurrencyCache = null
+    const costCurrencyListeners = new Set()
+    function normalizeCostCurrency(value) {
+      return value === 'CNY' ? 'CNY' : 'USD'
+    }
+    function currentCostCurrency() {
+      if (costCurrencyCache === null) {
+        let stored = null
+        try { stored = window.localStorage.getItem(COST_CURRENCY_KEY) } catch (_) {}
+        costCurrencyCache = normalizeCostCurrency(stored)
+      }
+      return costCurrencyCache
+    }
+    function subscribeCostCurrency(listener) {
+      costCurrencyListeners.add(listener)
+      return () => { costCurrencyListeners.delete(listener) }
+    }
+    function setCostCurrency(next) {
+      const value = normalizeCostCurrency(next)
+      try { window.localStorage.setItem(COST_CURRENCY_KEY, value) } catch (_) {}
+      if (value === costCurrencyCache) return
+      costCurrencyCache = value
+      for (const listener of [...costCurrencyListeners]) listener(value)
+    }
+    function useCostCurrency() {
+      const [currency, setCurrency] = React.useState(currentCostCurrency)
+      React.useEffect(() => {
+        const unsubscribe = subscribeCostCurrency(setCurrency)
+        setCurrency(currentCostCurrency())
+        return unsubscribe
+      }, [])
+      return currency
+    }
     // The entry's home is a preference, not a mount-time decision: the toolbar can
     // move it while both surfaces are live. 'footer' is the historical placement and
     // stays the default so an existing install does not move on upgrade.
@@ -4050,6 +4138,28 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       const [statsError, setStatsError] = React.useState('')
       const [lastStatsAt, setLastStatsAt] = React.useState(0)
       const [balance, setBalance] = React.useState(null)
+      const costCurrency = useCostCurrency()
+      const [exchangeRate, setExchangeRate] = React.useState(null)
+      const costDisplayOptions = React.useMemo(() => ({ currency: costCurrency, exchangeRate }), [costCurrency, exchangeRate])
+      const refreshExchangeRateRef = React.useRef(() => {})
+      const exchangeRateToken = stats && typeof stats.requestToken === 'string' ? stats.requestToken : ''
+      const balanceDisplay = balanceMoneyDisplay(balance && balance.status === 'ok' ? balance.currencies : [], language, exchangeRate)
+      const needsExchangeRate = costCurrency === 'CNY' || balanceDisplay.needsRate
+      React.useEffect(() => {
+        if (!needsExchangeRate || exchangeRateToken === '') { refreshExchangeRateRef.current = () => {}; return undefined }
+        let alive = true
+        let sequence = 0
+        const refresh = (force) => {
+          const current = ++sequence
+          getExchangeRate(force === true, exchangeRateToken).then((data) => {
+            if (alive && current === sequence) setExchangeRate(data && typeof data === 'object' ? data : { status: 'error' })
+          }, () => { if (alive && current === sequence) setExchangeRate({ status: 'error' }) })
+        }
+        refreshExchangeRateRef.current = refresh
+        refresh(false)
+        const dispose = timer.interval(() => refresh(false), 300000)
+        return () => { alive = false; sequence += 1; dispose(); refreshExchangeRateRef.current = () => {} }
+      }, [needsExchangeRate, exchangeRateToken])
       const [range, setRange] = React.useState(() => usageUiState.range || 'today')
       const [heatmapSpan, setHeatmapSpan] = React.useState(() => normalizeHeatmapSpan(usageUiState.heatmapSpan))
       // The registry verdict for the header chip. The host caches it for hours, so
@@ -4536,6 +4646,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       }, [detailSelection && usageScopeKey(detailSelection.scope), detailView])
       const onRefresh = React.useCallback(() => {
         refreshRef.current()
+        refreshExchangeRateRef.current(true)
         // The refresh button is the one place allowed to bypass the host cache: it is
         // an explicit user action, so "is there a newer release" is answered fresh.
         getVersionCheck(true).then(
@@ -4697,7 +4808,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
         activeCustomRange,
       }), [queryScope, queryReady, queryResult, activeDayRows, stats, range, useUtc, activeCustomRangeKey])
       const trendAnimationKey = queryUsable && queryResult ? queryKey + ':' + (queryVersion(queryResult) || 'query') : queryKey
-      const pricingRenderRevision = React.useMemo(() => ({}), [pricingOpen, pricingDraft, pricingLoading, pricingSaving, pricingSyncing, pricingSyncSaving, pricingError, currentPricing, pricingSummary, pricingRows, pricingOpenEditor, pricingTemporalDrafts, pricingModelSearchText, pricingModelSearchOpen, pricingModelSearchOptions, stats, language])
+      const pricingRenderRevision = React.useMemo(() => ({}), [pricingOpen, pricingDraft, pricingLoading, pricingSaving, pricingSyncing, pricingSyncSaving, pricingError, currentPricing, pricingSummary, pricingRows, pricingOpenEditor, pricingTemporalDrafts, pricingModelSearchText, pricingModelSearchOpen, pricingModelSearchOptions, stats, language, costCurrency, exchangeRate])
       const modelDonutItems = React.useMemo(() => modelRows.map((row, index) => ({ label: row.model, value: wsTotal(row), cost: row.cost, color: DONUT_COLORS[index % DONUT_COLORS.length], iconKey: modelView === 'route' ? (() => { const icon = resolveModelIcon(row); return icon === null ? null : icon.key })() : (row.iconKey === undefined ? null : row.iconKey) })), [modelRows, modelView])
       const workspaceDonutItems = React.useMemo(() => rows.map((row, index) => ({ label: wsTitle(row.workspaceId), value: wsTotal(row), cost: row.cost, color: DONUT_COLORS[index % DONUT_COLORS.length] })), [rows, wsTitle])
       const toggleTrendSeries = React.useCallback((key) => {
@@ -5200,8 +5311,9 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       const totalTokens = agg.totals.input + agg.totals.output + agg.totals.cacheRead + agg.totals.cacheWrite + agg.totals.reasoning
       const cacheRate = rateOf(agg.totals.input, agg.totals.cacheRead)
       const scopedCost = costAggregate(agg.totals)
-      const costValue = costDisplay(agg.totals, language)
+      const costValue = costDisplay(agg.totals, language, costDisplayOptions)
       const costCoverage = costCoverageLabel(agg.totals, language)
+      const costCurrencyNotice = costCurrency === 'CNY' ? exchangeRateNotice(exchangeRate, language) : ''
 
       let balanceValue = '—'
       let balanceSub = tr('查询中…', 'Checking…')
@@ -5224,15 +5336,8 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           const detail = balance.detail ? (pickFormat(language, '（{detail}）', ' ({detail})', { detail: String(balance.detail).slice(0, 90) })) : ''
           balanceSub = (balanceMessage || tr('余额查询失败', 'Balance lookup failed')) + detail + tr(' 点“刷新”重试', ' Click Refresh to try again')
         } else if (balance.status === 'ok' && Array.isArray(balance.currencies) && balance.currencies.length > 0) {
-          const list = balance.currencies
-          const primary = list.find((c) => c.currency === 'CNY') || list[0]
-          const others = list.filter((c) => c !== primary)
-          // This account's figures read as money (¥13.86, 赠送 ¥0.00 · 充值 ¥13.86); a
-          // balance in another currency keeps the exact four decimals the API reports.
-          balanceValue = money(primary.currency, primary.total, language, 2)
-          let sub = primary.total !== null ? tr('赠送 ', 'Granted ') + money(primary.currency, primary.granted, language, 2) + ' · ' + tr('充值 ', 'Top-up ') + money(primary.currency, primary.toppedUp, language, 2) : ''
-          if (others.length > 0) sub += (sub ? ' ｜ ' : '') + others.map((c) => money(c.currency, c.total, language)).join(' ')
-          balanceSub = sub
+          balanceValue = balanceDisplay.value
+          balanceSub = balanceDisplay.sub
         } else {
           balanceValue = tr('无数据', 'No data')
           balanceSub = ''
@@ -5240,7 +5345,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       }
 
       // brandKey renders the vendor logo (DeepSeek balance) instead of a line icon.
-      const card = (label, value, sub, delay, icon, brandKey) => React.createElement('div', { className: 'uh-card', style: { animationDelay: (delay * 70) + 'ms' } },
+      const card = (label, value, sub, delay, icon, brandKey, currencyNote) => React.createElement('div', { className: 'uh-card' + (currencyNote ? ' uh-currency-wrap' : ''), style: { animationDelay: (delay * 70) + 'ms' }, title: currencyNote },
         React.createElement('div', { className: 'uh-card-label' }, brandKey ? React.createElement(MemoModelIcon, { iconKey: brandKey, size: 15, showTitle: true }) : icon ? React.createElement(LineIcon, { name: icon, size: 14 }) : null, label),
         React.createElement('div', { className: 'uh-card-value' }, value),
         React.createElement('div', { className: 'uh-card-sub' }, sub),
@@ -5318,7 +5423,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
               React.createElement('div', { className: 'uh-barfill', style: { width: maxTotal > 0 ? Math.max(2, (total / maxTotal) * 100) + '%' : '0%', background: color } }),
             ),
           ),
-          React.createElement('div', { className: 'uh-num uh-cost-num' }, costDisplay(w, language)),
+          React.createElement('div', { className: 'uh-num uh-cost-num' }, costDisplay(w, language, costDisplayOptions)),
           React.createElement('div', { className: 'uh-num' }, rate.toFixed(1) + '%'),
           React.createElement('div', { className: 'uh-num' }, maxTotal > 0 ? ((total / maxTotal) * 100).toFixed(0) + '%' : '0%'),
         )
@@ -5332,6 +5437,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
         icon: modelView === 'provider' ? 'provider' : 'model',
         language,
         items: modelDonutItems,
+        costDisplayOptions,
       })
       const workspaceDonutChart = detailView !== 'workspace' || rows.length === 0 ? null : React.createElement(MemoUsageDonutChart, {
         key: 'workspace-donut-' + detailView + ':' + queryKey + ':' + (liveQueryVersion || 'query'),
@@ -5339,6 +5445,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
         icon: 'folder',
         language,
         items: workspaceDonutItems,
+        costDisplayOptions,
       })
       const exportCsv = () => {
         const quote = (value) => '"' + String(value === undefined || value === null ? '' : value).replace(/"/g, '""') + '"'
@@ -5358,15 +5465,15 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           '',
           line([tr('汇总', 'Summary')]),
           line([tr('回合', 'Turns'), tr('会话', 'Sessions'), ...tokenHeaders]),
-          line([agg.totals.turns, agg.totals.sessions, agg.totals.input, agg.totals.cacheRead, agg.totals.cacheWrite, agg.totals.output, agg.totals.reasoning, allTokens(agg.totals), costDisplay(agg.totals, language), rateOf(agg.totals.input, agg.totals.cacheRead).toFixed(2) + '%']),
+          line([agg.totals.turns, agg.totals.sessions, agg.totals.input, agg.totals.cacheRead, agg.totals.cacheWrite, agg.totals.output, agg.totals.reasoning, allTokens(agg.totals), costDisplay(agg.totals, language, costDisplayOptions), rateOf(agg.totals.input, agg.totals.cacheRead).toFixed(2) + '%']),
           '',
           line([tr('模型用量明细', 'Model Usage Details')]),
           line([modelColumnLabel, tr('调用', 'Calls'), ...tokenHeaders]),
-          ...modelRows.map((m) => line([m.model, m.calls, m.input, m.cacheRead, m.cacheWrite, m.output, m.reasoning, allTokens(m), costDisplay(m, language), rateOf(m.input, m.cacheRead).toFixed(2) + '%'])),
+          ...modelRows.map((m) => line([m.model, m.calls, m.input, m.cacheRead, m.cacheWrite, m.output, m.reasoning, allTokens(m), costDisplay(m, language, costDisplayOptions), rateOf(m.input, m.cacheRead).toFixed(2) + '%'])),
           '',
           line([tr('工作区明细', 'Workspace Details')]),
           line([tr('工作区', 'Workspace'), tr('路径', 'Path'), tr('回合', 'Turns'), ...tokenHeaders]),
-          ...rows.map((w) => { const meta = wsById.get(w.workspaceId); return line([wsTitle(w.workspaceId), meta ? meta.path : '', w.turns, w.input, w.cacheRead, w.cacheWrite, w.output, w.reasoning, allTokens(w), costDisplay(w, language), rateOf(w.input, w.cacheRead).toFixed(2) + '%']) }),
+          ...rows.map((w) => { const meta = wsById.get(w.workspaceId); return line([wsTitle(w.workspaceId), meta ? meta.path : '', w.turns, w.input, w.cacheRead, w.cacheWrite, w.output, w.reasoning, allTokens(w), costDisplay(w, language, costDisplayOptions), rateOf(w.input, w.cacheRead).toFixed(2) + '%']) }),
         ]
         const blob = new Blob(['\uFEFF' + output.join('\r\n')], { type: 'text/csv;charset=utf-8' })
         const url = URL.createObjectURL(blob)
@@ -5390,7 +5497,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           React.createElement('div', { className: 'uh-num' }, fmtCompact(m.output)),
           React.createElement('div', { className: 'uh-num' }, fmtCompact(m.reasoning)),
           React.createElement('div', { className: 'uh-num' }, fmtCompact(total)),
-          React.createElement('div', { className: 'uh-num uh-cost-num' }, costDisplay(m, language)),
+          React.createElement('div', { className: 'uh-num uh-cost-num' }, costDisplay(m, language, costDisplayOptions)),
           React.createElement('div', { className: 'uh-num' }, rate.toFixed(1) + '%'),
         )
       }) : []
@@ -5727,11 +5834,23 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           ),
         )
       }
+      const pricingCurrencySettings = React.createElement('div', { className: 'uh-pricing-section' },
+        React.createElement('label', { className: 'uh-pricing-switch' },
+          React.createElement('span', {}, tr('估算成本显示币种', 'Estimated cost display currency')),
+          React.createElement('select', { className: 'uh-pricing-currency-select', value: costCurrency, 'aria-label': tr('估算成本显示币种', 'Estimated cost display currency'), onChange: (event) => setCostCurrency(event.target.value) },
+            React.createElement('option', { value: 'CNY' }, tr('人民币（CNY）', 'Chinese yuan (CNY)')),
+            React.createElement('option', { value: 'USD' }, tr('美元（USD）', 'US dollar (USD)')),
+          ),
+        ),
+        React.createElement('div', { className: 'uh-pricing-note' }, tr('仅换算显示金额；单价与账本成本仍使用 USD。', 'Display conversion only; prices and stored costs remain in USD.')),
+        costCurrency === 'CNY' ? React.createElement('div', { className: 'uh-pricing-note', role: 'status' }, exchangeRateCaption(exchangeRate, language), exchangeRate && exchangeRate.status === 'stale' ? ' · ' + exchangeRateNotice(exchangeRate, language) : '') : null,
+      )
       const renderPricingPanel = () => pricingDraft !== null ? React.createElement('div', { className: 'uh-panel uh-pricing-panel uh-anim-panel' },
         React.createElement('div', { className: 'uh-pricing-head' },
           React.createElement('div', { className: 'uh-title-with-icon' }, React.createElement(LineIcon, { name: 'wallet', size: 16 }), React.createElement('strong', {}, tr('成本统计设置', 'Cost Statistics'))),
           React.createElement('button', { type: 'button', className: 'uh-refresh uh-icon-button', title: tr('关闭成本设置', 'Close cost settings'), 'aria-label': tr('关闭成本设置', 'Close cost settings'), disabled: pricingBusy, onClick: closePricingPanel }, React.createElement(LineIcon, { name: 'close', size: 16 })),
         ),
+        pricingCurrencySettings,
         React.createElement('div', { className: 'uh-pricing-note' }, tr('价格单位为 USD / 1M Token。直接改价格框即创建或更新手工价（同一官方模型的所有行共享同一价格）；「官方模型」列选定映射后该行自动改用官方目录价；「档位」配置上下文费率档，「分时计费」配置北京时间峰谷规则。', 'Prices are USD per 1M tokens. Editing a price box creates or updates a manual price (every row priced from the same official model shares it). Picking an official model in the mapping column switches the row to the catalog price. Bands add context-dependent rates; Time-of-day adds UTC peak rules.')),
         React.createElement('div', { className: 'uh-pricing-toolbar' },
           React.createElement('label', { className: 'uh-pricing-switch' },
@@ -5791,6 +5910,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           React.createElement('div', { className: 'uh-title-with-icon' }, React.createElement(LineIcon, { name: 'wallet', size: 16 }), React.createElement('strong', {}, tr('成本统计设置', 'Cost Statistics'))),
           React.createElement('button', { type: 'button', className: 'uh-refresh uh-icon-button', title: tr('关闭成本设置', 'Close cost settings'), 'aria-label': tr('关闭成本设置', 'Close cost settings'), disabled: pricingBusy, onClick: closePricingPanel }, React.createElement(LineIcon, { name: 'close', size: 16 })),
         ),
+        pricingCurrencySettings,
         pricingLoading ? React.createElement('div', { className: 'uh-empty', role: 'status', style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 } },
           React.createElement('span', { className: 'uh-trend-spinner', 'aria-hidden': true }),
           React.createElement('span', {}, tr('正在加载完整费率设置…', 'Loading full pricing settings…')),
@@ -5956,7 +6076,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           }
           const quote = (value) => '"' + String(value === undefined || value === null ? '' : value).replace(/"/g, '""') + '"'
           const line = (values) => values.map(quote).join(',')
-          const headers = [tr('时间', 'Time'), tr('日期', 'Date'), tr('Provider', 'Provider'), tr('请求模型', 'Requested model'), tr('实际模型', 'Actual model'), tr('显示模型', 'Display model'), 'turn', 'step', 'seq', tr('输入', 'Input'), tr('缓存命中', 'Cache read'), tr('缓存写入', 'Cache write'), tr('输出', 'Output'), tr('推理', 'Reasoning'), tr('成本', 'Cost'), tr('计价状态', 'Cost status'), tr('计价模型', 'Pricing model'), tr('计费档位', 'Billing band'), tr('计费时刻(UTC)', 'Billing time (UTC)'), tr('计费时间来源', 'Billing time source'), tr('计费策略', 'Billing policy'), tr('策略哈希', 'Policy hash'), tr('来源', 'Source')]
+          const headers = [tr('时间', 'Time'), tr('日期', 'Date'), tr('Provider', 'Provider'), tr('请求模型', 'Requested model'), tr('实际模型', 'Actual model'), tr('显示模型', 'Display model'), 'turn', 'step', 'seq', tr('输入', 'Input'), tr('缓存命中', 'Cache read'), tr('缓存写入', 'Cache write'), tr('输出', 'Output'), tr('推理', 'Reasoning'), tr('成本', 'Cost') + ' (USD)', tr('计价状态', 'Cost status'), tr('计价模型', 'Pricing model'), tr('计费档位', 'Billing band'), tr('计费时刻(UTC)', 'Billing time (UTC)'), tr('计费时间来源', 'Billing time source'), tr('计费策略', 'Billing policy'), tr('策略哈希', 'Policy hash'), tr('来源', 'Source')]
           const lines = [line([tr('DSH 用量明细导出', 'DSH Usage Audit Export')]), line([tr('范围', 'Scope'), selectedDetailScope.start + ' → ' + selectedDetailScope.end]), line([tr('时区', 'Timezone'), selectedDetailScope.utc ? 'UTC' : tr('本地', 'Local')]), line(headers)]
           for (const row of all) lines.push(line([row.time, row.date, row.provider, row.requestedModel, row.actualModel, row.model, row.turn, row.step, row.seq, auditToken(row, 'input'), auditToken(row, 'cacheRead'), auditToken(row, 'cacheWrite'), auditToken(row, 'output'), auditToken(row, 'reasoning'), row.cost && row.cost.status === 'priced' ? row.cost.total : '', row.cost && row.cost.status ? row.cost.status : 'unpriced', row.cost && row.cost.pricingModel ? row.cost.pricingModel : '', row.cost && row.cost.pricingBand ? row.cost.pricingBand : '', row.cost && Number.isFinite(row.cost.pricingAt) ? new Date(row.cost.pricingAt).toISOString() : '', row.cost && row.cost.pricingTimeSource ? row.cost.pricingTimeSource : '', row.cost && row.cost.pricingPolicyId ? row.cost.pricingPolicyId : '', row.cost && row.cost.pricingPolicyHash ? row.cost.pricingPolicyHash : '', row.materialization || 'unknown']))
           const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
@@ -5985,6 +6105,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
         selectedId: auditSelectedId,
         hasMore: auditHasMore,
         language,
+        costDisplayOptions,
         actionKey: detailKey + ':' + (liveQueryVersion || '') + ':' + (auditCursor || ''),
         onExport: exportAuditCsv,
         onLoadMore: loadMoreAudit,
@@ -6163,13 +6284,13 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
                 ),
                 React.createElement('div', { className: 'uh-ios-summary-meta-stat uh-ios-summary-meta-cost' },
                   React.createElement('div', { className: 'uh-ios-summary-meta-label' }, React.createElement(LineIcon, { name: 'wallet', size: 16 }), tr('估算成本', 'Estimated Cost')),
-                  React.createElement('div', { className: 'uh-ios-summary-meta-value' }, costValue),
-                  React.createElement('div', { className: 'uh-ios-summary-meta-caption' }, costCoverage),
+                  React.createElement('div', { className: 'uh-ios-summary-meta-value', title: costCurrency === 'CNY' ? exchangeRateCaption(exchangeRate, language) : undefined }, costValue),
+                  React.createElement('div', { className: 'uh-ios-summary-meta-caption' + (costCurrencyNotice ? ' uh-currency-wrap' : '') }, costCoverage, costCurrencyNotice ? ' · ' + costCurrencyNotice : ''),
                 ),
               ),
             ),
             React.createElement('div', { className: 'uh-ios-metrics' },
-              card(tr('DeepSeek 账户余额', 'DeepSeek Account Balance'), balanceValue, balanceSub, 0, 'wallet', 'deepseek'),
+              card(tr('DeepSeek 账户余额', 'DeepSeek Account Balance'), balanceValue, balanceSub, 0, 'wallet', 'deepseek', balanceDisplay.needsRate ? exchangeRateCaption(exchangeRate, language) : undefined),
               card(scopedCountIsCalls ? tr('匹配调用次数', 'Matching Calls') : tr('总使用次数', 'Total Uses'), fmtCompact(animatedTurns), range === 'all' && !scopedCountIsCalls ? pickFormat(language, '{count} 个会话', '{count} sessions', { count: agg.totals.sessions }) : pickFormat(language, scopedCountIsCalls ? '{range}内的调用数' : '{range}内的回合数', scopedCountIsCalls ? 'Calls in {range}' : 'Turns in {range}', { range: rangeLabel }), 1, 'requests'),
               card(tr('连续使用', 'Current Streak'), pickFormat(language, '{count} 天', '{count} days', { count: st.streak }), pickFormat(language, '最长连续 {count} 天', 'Longest streak: {count} days', { count: st.best }), 2, 'clock'),
               tokenCard,

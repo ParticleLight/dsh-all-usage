@@ -428,5 +428,14 @@
   "Yes, archive": "はい、アーカイブする",
   "Archive old records": "古い記録をアーカイブ",
   "Note: archived records stay readable and countable, but the first read of a month unpacks the whole month file, so the first start is slower; afterwards it stays in memory.": "注意：アーカイブした記録は引き続き閲覧・集計できますが、ある月を最初に読むときに月ファイル全体が解凍されるため、初回の起動が遅くなります。その後はメモリに残ります。",
-  "This Month": "今月"
+  "This Month": "今月",
+  "Estimated cost display currency": "推定コストの表示通貨",
+  "Chinese yuan (CNY)": "人民元 (CNY)",
+  "US dollar (USD)": "米ドル (USD)",
+  "Display conversion only; prices and stored costs remain in USD.": "表示のみ換算し、価格と保存済みのコストは USD のままです。",
+  "Loading reference exchange rate…": "参考為替レートを取得中…",
+  "Exchange rate unavailable; showing original currency.": "為替レートを取得できないため、元の通貨で表示しています。",
+  "Using a cached reference exchange rate.": "キャッシュ済みの参考為替レートを使用しています。",
+  "Reference rate: 1 USD = {rate} CNY · {date}": "参考レート：1 USD = {rate} CNY · {date}",
+  "ECB reference rates via Frankfurter": "欧州中央銀行の参考為替レート（Frankfurter 経由）"
 }

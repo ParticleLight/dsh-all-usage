@@ -5,6 +5,8 @@
 
 - **用量统计可放在左侧边栏** —— 「显示位置」可选底侧边栏、左侧边栏或均显示，刷新后保留选择。
 - **支持 DSH 0.2.2-rc.5** —— 新增此精确版本的兼容声明，保留原有版本支持。
+- **DeepSeek 余额币种跟随语言** —— 中文显示人民币，其他七种语言显示美元；优先使用账户返回的对应币种，缺少时按参考汇率换算，汇率不可用时保留原币种并提示。
+- **估算成本可选择人民币或美元显示** —— 在成本设置中切换，选择保存在本机；仅换算显示，模型价格和已存成本仍按美元计价。
 ### 修复
 
 - **请求日志 CSV 不再静默截断于 10,000 条** —— 读取到分页结束；游标异常或数据版本变化时明确报错，避免下载不完整文件。
@@ -29,6 +31,8 @@
 
 - **Usage Statistics can appear in the left sidebar** — choose Bottom Sidebar, Left Sidebar, or Show in Both under Display Location; the preference survives a refresh.
 - **DSH 0.2.2-rc.5 is supported** — compatibility now includes this exact version while retaining support for the existing versions.
+- **DeepSeek balance currency follows the interface language** — Chinese shows CNY and the other seven languages show USD; the matching account currency takes priority, otherwise a reference rate is used. If the rate is unavailable, the original currency is kept with a notice.
+- **Estimated costs can be displayed in CNY or USD** — choose a currency in cost settings; the preference is saved on this machine. Conversion affects display only; model prices and stored costs remain in USD.
 ### Fixes
 
 - **Request-log CSV exports no longer stop silently at 10,000 rows** — pagination runs to completion; invalid cursors or a changed data revision report an error instead of downloading a partial file.

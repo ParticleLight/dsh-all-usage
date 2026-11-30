@@ -428,5 +428,14 @@
   "Yes, archive": "Oui, archiver",
   "Archive old records": "Archiver les anciens enregistrements",
   "Note: archived records stay readable and countable, but the first read of a month unpacks the whole month file, so the first start is slower; afterwards it stays in memory.": "Remarque : les enregistrements archivés restent lisibles et dénombrables, mais la première lecture d'un mois décompresse tout le fichier mensuel, ce qui ralentit le premier démarrage ; ensuite, il reste en mémoire.",
-  "This Month": "Ce mois-ci"
+  "This Month": "Ce mois-ci",
+  "Estimated cost display currency": "Devise d'affichage du coût estimé",
+  "Chinese yuan (CNY)": "Yuan chinois (CNY)",
+  "US dollar (USD)": "Dollar américain (USD)",
+  "Display conversion only; prices and stored costs remain in USD.": "Conversion pour l'affichage uniquement ; les prix et les coûts enregistrés restent en USD.",
+  "Loading reference exchange rate…": "Chargement du taux de change de référence…",
+  "Exchange rate unavailable; showing original currency.": "Taux de change indisponible ; affichage dans la devise d'origine.",
+  "Using a cached reference exchange rate.": "Un taux de change de référence en cache est utilisé.",
+  "Reference rate: 1 USD = {rate} CNY · {date}": "Taux de référence : 1 USD = {rate} CNY · {date}",
+  "ECB reference rates via Frankfurter": "Taux de change de référence de la BCE via Frankfurter"
 }

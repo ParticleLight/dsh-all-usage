@@ -179,7 +179,7 @@ test('provider and model filter descriptors feed their own icons into the real f
 test('the model donut title switches between model and provider semantics with its actual view', () => {
   for (const [modelView, name, label] of [['route', 'model', 'Model Usage'], ['model', 'model', 'Model Usage'], ['provider', 'provider', 'Provider Usage']]) {
     const element = evaluate(callContaining('MemoUsageDonutChart, {', { from: sourceIndex('      const modelDonutChart =') }), {
-      MemoUsageDonutChart: Symbol('donut'), detailView: 'model', queryKey: 'q', liveQueryVersion: null, modelView, modelDonutItems: [],
+      MemoUsageDonutChart: Symbol('donut'), detailView: 'model', queryKey: 'q', liveQueryVersion: null, modelView, modelDonutItems: [], costDisplayOptions: { currency: 'USD', exchangeRate: null },
     })
     assert.equal(element.props.icon, name)
     assert.equal(element.props.title, label)

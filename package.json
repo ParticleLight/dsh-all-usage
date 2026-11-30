@@ -57,6 +57,7 @@
     "lib/session-sync.js",
     "lib/pricing-runtime.js",
     "lib/balance.js",
+    "lib/exchange-rate.js",
     "lib/http.js",
     "lib/client.js",
     "lib/pricing.js",

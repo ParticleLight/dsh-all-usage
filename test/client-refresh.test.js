@@ -284,7 +284,8 @@ test('adds donut charts to model and workspace detail panels', () => {
   assert.match(source, /uh-donut-svg/)
   assert.match(source, /const \[activeIndex, setActiveIndex\] = React\.useState\(null\)/)
   assert.match(source, /uh-donut-tooltip/)
-  assert.ok(source.includes("costDisplay(activeSegment.cost, language)"))
+  assert.ok(source.includes("costDisplay(activeSegment.cost, language, props.costDisplayOptions)"), 'donut tooltip uses the selected display currency')
+  assert.ok(source.includes("costDisplay(segment.cost, language, props.costDisplayOptions)"), 'donut legend and accessible segment cost use the same display currency')
   assert.ok(source.includes("className: 'uh-donut-cost'"))
   assert.ok(source.includes('tooltipHeight = 82'))
   assert.match(source, /stroke-dashoffset:1/)
@@ -393,14 +394,13 @@ test('keeps audit details in a persistent compact request log panel', () => {
 test('renders cost totals, pricing status, and the merged price table controls', () => {
   assert.match(source, /uh-ios-summary-meta-cost/)
   assert.match(source, /costDisplay/)
-  // One account in one currency reads as money: the headline and its granted/top-up
-  // breakdown take two decimals; a balance in another currency keeps the four the
-  // API reports (and money() still defaults to four).
-  assert.match(source, /balanceValue = money\(primary\.currency, primary\.total, language, 2\)/)
+  // Balance, granted and top-up use two decimals; estimated cost keeps money()'s
+  // four-decimal default. Real currency conversion is covered by client-currency tests.
+  assert.match(source, /const balanceDisplay = balanceMoneyDisplay\(balance && balance\.status === 'ok' \? balance\.currencies : \[\], language, exchangeRate\)/)
+  assert.match(source, /balanceValue = balanceDisplay\.value/)
   assert.match(source, /const digits = Number\.isFinite\(places\) \? places : 4/)
-  assert.match(source, /money\(primary\.currency, primary\.granted, language, 2\)/)
-  assert.match(source, /money\(primary\.currency, primary\.toppedUp, language, 2\)/)
-  assert.match(source, /money\(c\.currency, c\.total, language\)/)
+  assert.match(source, /money\(total\.currency, granted\.amount, language, 2\)/)
+  assert.match(source, /money\(total\.currency, toppedUp\.amount, language, 2\)/)
   assert.match(source, /costCoverageLabel/)
   assert.match(source, /api\/all-usage\/pricing/)
   assert.match(source, /api\/all-usage\/pricing\/sync/)
@@ -514,7 +514,10 @@ test('renders cost totals, pricing status, and the merged price table controls',
   assert.match(source, /reason\.status !== 403\) \{ failure\(reason\); return Promise\.resolve\(\) \}/)
   assert.match(source, /const retry = \(reason\) => \{/)
   assert.ok(source.includes("setPricingError(writeFailureCode(reason, 'save'))"))
-  assert.doesNotMatch(source, /stats\.requestToken/)
+  // The reference-rate read uses stats.requestToken, but pricing writes must
+  // continue through the refreshed write capability rather than that read token.
+  assert.doesNotMatch(source, /setPricingRpc\([^)]*stats\.requestToken/)
+  assert.match(source, /\(token\) => setPricingRpc\(\{ sync: \{ autoEnabled: nextEnabled \} \}, false, token\)/)
   assert.match(source, /disabled: pricingBusy, onClick: closePricingPanel/)
   assert.match(source, /pricingLoading/)
   // The two legacy sections are gone and the read-only match table moved into

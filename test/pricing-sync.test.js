@@ -57,6 +57,7 @@ function fixture({ raw = {}, stored = raw, waitForLoad = null, waitForFetch = nu
     services: storage ? { storage: { backend: { get: () => ({ kv: { open: async () => unit } }) } } } : {},
     aggregation: { coerceIdentity: value => value, resolveCurrentPricing: identity => pricing.resolvePricing(identity, state.pricingState) },
     ledger: { async drainLedgerWrites() {} },
+    exchangeRate: { dispose() {} },
   }
   const context = vm.createContext({
     ...pricing, ...usageCore, Map, Set, Promise, Date: ClockDate, setTimeout, clearTimeout,
