@@ -518,14 +518,16 @@ test('a truly truncated owner recovers by its own age despite repeated claim chu
     await assert.rejects(withLedgerRecordLock(root, 's-truncated-owner', async () => assert.fail('partial owner must not enter')), { code: 'EIO' })
     assert.equal((await fs.readFile(ownerFile, 'utf8')).length, 15)
     await fs.utimes(ownerFile, new Date(baseTime), new Date(baseTime))
+    // Advance from the observed timestamp: utimes can round below the requested millisecond.
+    const ownerMtime = (await fs.stat(ownerFile)).mtimeMs
     t.mock.method(performance, 'now', () => allowAcquire || perfReads++ < 3 ? 0 : 6000)
     for (let attempt = 1; attempt <= 6; attempt += 1) {
-      clock = baseTime + attempt * 5000
+      clock = ownerMtime + attempt * 5000
       perfReads = 0
       assert.deepEqual(await withLedgerRecordLock(root, 's-truncated-owner', async () => assert.fail('partial owner is still within its thirty-second recovery age')), { acquired: false })
       assert.equal((await fs.readFile(ownerFile, 'utf8')).length, 15)
     }
-    clock = baseTime + 35000
+    clock = ownerMtime + 35000
     allowAcquire = true
     assert.deepEqual(await withLedgerRecordLock(root, 's-truncated-owner', async () => 'recovered'), { acquired: true, value: 'recovered' })
     await assert.rejects(fs.stat(ownerFile), { code: 'ENOENT' })
