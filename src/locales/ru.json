@@ -435,8 +435,6 @@
   "Reference rate: 1 USD = {rate} CNY · {date}": "Справочный курс: 1 USD = {rate} CNY · {date}",
   "ECB reference rates via Frankfurter": "Справочные курсы ЕЦБ через Frankfurter",
   "Enable 6-hour price and exchange-rate sync": "Синхронизация цен и курсов валют каждые 6 часов",
-  "Sync exchange rate": "Синхронизировать курс валют",
-  "Syncing exchange rate…": "Синхронизация курса валют…",
   "Exchange-rate endpoint is not loaded; restart DSH and try again.": "Интерфейс курсов валют не загружен. Перезапустите DSH и повторите попытку.",
   "Last price sync: ": "Последняя синхронизация цен: ",
   "Prices not synced yet": "Цены ещё не синхронизированы",

@@ -435,8 +435,6 @@
   "Reference rate: 1 USD = {rate} CNY · {date}": "Referenzkurs: 1 USD = {rate} CNY · {date}",
   "ECB reference rates via Frankfurter": "EZB-Referenzkurse über Frankfurter",
   "Enable 6-hour price and exchange-rate sync": "Preise und Wechselkurse alle 6 Stunden synchronisieren",
-  "Sync exchange rate": "Wechselkurs synchronisieren",
-  "Syncing exchange rate…": "Wechselkurs wird synchronisiert…",
   "Exchange-rate endpoint is not loaded; restart DSH and try again.": "Der Wechselkurs-Endpunkt ist nicht geladen. Starten Sie DSH neu und versuchen Sie es erneut.",
   "Last price sync: ": "Letzte Preissynchronisierung: ",
   "Prices not synced yet": "Preise noch nicht synchronisiert",

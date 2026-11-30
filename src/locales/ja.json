@@ -435,8 +435,6 @@
   "Reference rate: 1 USD = {rate} CNY · {date}": "参考レート：1 USD = {rate} CNY · {date}",
   "ECB reference rates via Frankfurter": "欧州中央銀行の参考為替レート（Frankfurter 経由）",
   "Enable 6-hour price and exchange-rate sync": "価格と為替レートを 6 時間ごとに同期",
-  "Sync exchange rate": "為替レートを同期",
-  "Syncing exchange rate…": "為替レートを同期中…",
   "Exchange-rate endpoint is not loaded; restart DSH and try again.": "為替レートのエンドポイントが読み込まれていません。DSH を再起動して再試行してください。",
   "Last price sync: ": "前回の価格同期：",
   "Prices not synced yet": "価格はまだ同期されていません",

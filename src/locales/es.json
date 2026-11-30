@@ -435,8 +435,6 @@
   "Reference rate: 1 USD = {rate} CNY · {date}": "Tipo de cambio de referencia: 1 USD = {rate} CNY · {date}",
   "ECB reference rates via Frankfurter": "Tipos de cambio de referencia del BCE vía Frankfurter",
   "Enable 6-hour price and exchange-rate sync": "Sincronizar precios y tipos de cambio cada 6 horas",
-  "Sync exchange rate": "Sincronizar tipo de cambio",
-  "Syncing exchange rate…": "Sincronizando tipo de cambio…",
   "Exchange-rate endpoint is not loaded; restart DSH and try again.": "El endpoint de tipos de cambio no está cargado; reinicia DSH y vuelve a intentarlo.",
   "Last price sync: ": "Última sincronización de precios: ",
   "Prices not synced yet": "Precios aún sin sincronizar",

@@ -4,7 +4,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import { localeHelperSource } from './support/locale-helpers.js'
 
-const source = await readFile(new URL('../src/client.js', import.meta.url), 'utf8')
+const source = await readFile(process.env.CLIENT_SOURCE_PATH || new URL('../src/client.js', import.meta.url), 'utf8')
 function between(start, end, input = source) {
   const from = input.indexOf(start)
   const to = input.indexOf(end, from + start.length)
@@ -40,8 +40,7 @@ const writeFailureSource = between('    const writeFailureCode =', '    const se
 const effectSource = between('      const exchangeRateToken =', '      const [range,')
 const writeWrapperSource = between('      const writeWithFreshToken =', '      const saveAliases =')
 const syncHandlerSource = between('      const syncPricingNow = () => {', '      const updatePricingSync =')
-const syncButtonSource = callContaining('onClick: syncPricingNow')
-const rateButtonSource = callContaining('onClick: () => refreshExchangeRateRef.current(true)')
+const pricingToolbarSource = callContaining("className: 'uh-pricing-toolbar'")
 
 function deferred() {
   let resolve, reject
@@ -74,6 +73,8 @@ function fxHarness({ needsExchangeRate = true, requestToken = 'read-token', exch
     refreshExchangeRateRef,
     exchangeRateSyncing,
     pricingSaving: false, pricingSyncing: false, pricingSyncSaving: false, pricingBusy: false,
+    pricingDraft: { sync: { autoEnabled: true } }, pricingSync: { lastSuccessAt: 0, lastError: '' },
+    updatePricingSync() {}, intlLocale() { return 'en-US' },
     requestTokenRef: { current: 'write-token' },
     lifecycle: { capture: () => 1, isCurrent: () => true },
     setExchangeRate(value) { exchangeRateUpdates.push(value) },
@@ -101,13 +102,21 @@ function fxHarness({ needsExchangeRate = true, requestToken = 'read-token', exch
     getRateSource, effectSource, writeFailureSource, writeWrapperSource, syncHandlerSource,
     capture,
   ].join(String.fromCharCode(10)), context)
-  const evaluateButton = (expression) => vm.runInNewContext('globalThis.fxSyncButton = ' + expression, context)
+  const evaluateToolbar = () => vm.runInNewContext('globalThis.fxSyncToolbar = ' + pricingToolbarSource, context)
   const api = context.fxSync
   return {
     ...api, context, mockState, fxCalls, exchangeRateUpdates, fxSyncingUpdates, pricingSyncingUpdates, pricingCalls, errors, invalidations, intervals, syncResponse,
     runEffect() { return api.effect.effect() },
-    syncButton() { return evaluateButton(syncButtonSource) },
-    rateButton() { return evaluateButton(rateButtonSource) },
+    toolbarButtons() {
+      const buttons = []
+      const visit = (node) => {
+        if (!node || typeof node !== 'object') return
+        if (node.type === 'button') buttons.push(node)
+        for (const child of node.children || []) visit(child)
+      }
+      visit(evaluateToolbar())
+      return buttons
+    },
   }
 }
 
@@ -125,7 +134,9 @@ test('pricing sync button consumes the joined FX receipt and displays USD total 
   const h = fxHarness({ fetchImpl: () => Promise.resolve({ ok: true, json: () => oldGet.promise }) })
   const cleanup = h.runEffect()
   assert.equal(h.fxCalls.length, 1, 'CNY display starts its normal automatic GET')
-  const button = h.syncButton()
+  const buttons = h.toolbarButtons()
+  assert.equal(buttons.length, 1, 'the complete pricing toolbar renders exactly one button')
+  const button = buttons[0]
   assert.equal(button.props.onClick, h.syncPricingNow)
   assert.equal(button.props.disabled, false)
   button.props.onClick()
@@ -135,7 +146,8 @@ test('pricing sync button consumes the joined FX receipt and displays USD total 
   const receipt = { ok: true, persisted: true, pricing: { sync: { lastSuccessAt: 123 } }, exchangeRate: fx }
   h.syncResponse.resolve(receipt)
   await flushPromises()
-  assert.deepEqual(h.exchangeRateUpdates, [fx], 'successful sync applies its FX receipt without issuing a second GET')
+  assert.deepEqual(h.exchangeRateUpdates, [fx], 'successful sync applies its FX receipt')
+  assert.equal(h.fxCalls.length, 1, 'sync receipt is used without an extra exchange-rate GET')
   assert.equal(h.fxSyncingUpdates.at(-1), false)
   assert.equal(h.pricingSyncingUpdates.at(-1), false)
   assert.equal(h.mockState.stats.pricing.sync.lastSuccessAt, 123)
@@ -151,31 +163,30 @@ test('pricing sync button consumes the joined FX receipt and displays USD total 
   cleanup()
 })
 
-test('manual FX button forces a real GET and reports its pending state', async () => {
+test('native currency skips automatic FX work but the one sync button applies its joined receipt', async () => {
   const h = fxHarness({ needsExchangeRate: false })
   const cleanup = h.runEffect()
   await flushPromises()
   assert.deepEqual(h.fxCalls, [], 'no automatic FX fetch when all displays use native currency')
   assert.deepEqual(h.intervals, [], 'no automatic timer without an FX need')
-  const button = h.rateButton()
-  assert.equal(button.props.disabled, false)
-  const pending = button.props.onClick()
-  assert.equal(h.fxCalls.length, 1)
-  assert.equal(h.fxCalls[0].url, '/api/all-usage/exchange-rate?force=1')
-  assert.equal(h.fxCalls[0].options.headers['x-all-usage-request-token'], 'read-token')
-  assert.deepEqual(h.fxSyncingUpdates, [false, true])
-  await pending
-  assert.deepEqual(h.exchangeRateUpdates, [fx])
-  assert.deepEqual(h.fxSyncingUpdates, [false, true, false])
+  const buttons = h.toolbarButtons()
+  assert.equal(buttons.length, 1, 'native currency still has exactly one unified sync button')
+  assert.equal(buttons[0].props.onClick, h.syncPricingNow)
+  buttons[0].props.onClick()
+  assert.deepEqual(h.pricingCalls, ['write-token'])
+  h.syncResponse.resolve({ ok: true, pricing: { sync: { lastSuccessAt: 456 } }, exchangeRate: fx })
+  await flushPromises()
+  assert.deepEqual(h.exchangeRateUpdates, [fx], 'unified sync applies the joined FX receipt')
+  assert.equal(h.fxCalls.length, 0, 'receipt path issues no standalone FX GET')
   cleanup()
 })
 
-test('pricing sync and FX buttons expose in-flight/empty-token disabled states', () => {
+test('the single pricing toolbar sync button is disabled while exchange-rate refresh is pending', () => {
   const syncing = fxHarness({ exchangeRateSyncing: true })
-  assert.equal(syncing.syncButton().props.disabled, true)
-  assert.equal(syncing.rateButton().props.disabled, true)
-  const noToken = fxHarness({ requestToken: '' })
-  assert.equal(noToken.rateButton().props.disabled, true)
+  const buttons = syncing.toolbarButtons()
+  assert.equal(buttons.length, 1)
+  assert.equal(buttons[0].props.onClick, syncing.syncPricingNow)
+  assert.equal(buttons[0].props.disabled, true)
 })
 
 test('pricing 502 response retains the server FX error for client refresh handling', async () => {
