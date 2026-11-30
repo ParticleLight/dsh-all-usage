@@ -608,7 +608,7 @@ window.__ModuleLoader__.load({
       const config = pricing && pricing.config && typeof pricing.config === 'object' ? pricing.config : {}
       const sync = config.sync && typeof config.sync === 'object' ? config.sync : {}
       return {
-        sync: { autoEnabled: sync.autoEnabled === true, intervalMs: Number.isFinite(sync.intervalMs) ? sync.intervalMs : 21600000 },
+        sync: { autoEnabled: sync.autoEnabled === undefined || sync.autoEnabled === true, intervalMs: Number.isFinite(sync.intervalMs) ? sync.intervalMs : 21600000 },
         providerAliases: config.providerAliases && typeof config.providerAliases === 'object' ? Object.assign({}, config.providerAliases) : {},
         mappings: Array.isArray(config.mappings) ? config.mappings.map((mapping) => Object.assign({}, mapping)) : [],
         overrides: Array.isArray(config.overrides) ? config.overrides.map((entry) => Object.assign({}, entry, { tiers: Array.isArray(entry.tiers) ? entry.tiers.map((tier) => Object.assign({}, tier)) : [] })) : [],

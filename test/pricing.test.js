@@ -8,6 +8,7 @@ import {
   decimalMultiply,
   decimalText,
   createCostAccumulator,
+  createEmptyPricingState,
   emptyCostAggregate,
   fetchModelsDevCatalog,
   modelPricingCandidates,
@@ -459,4 +460,33 @@ test('fails closed for malformed context tiers', () => {
   const cost = calculateCost({ input: 1000000, output: 1000000 }, resolved)
   assert.equal(cost.status, 'unsupported')
   assert.equal(cost.total, '0')
+})
+
+test('enables auto sync for the empty pricing state at the six-hour interval', () => {
+  const state = createEmptyPricingState()
+  assert.equal(state.sync.autoEnabled, true)
+  assert.equal(state.sync.intervalMs, 21600000)
+})
+
+test('enables auto sync when the persisted sync object is missing', () => {
+  const state = normalizePricingState({})
+  assert.equal(state.sync.autoEnabled, true)
+  assert.equal(state.sync.intervalMs, 21600000)
+})
+
+test('enables auto sync when autoEnabled is missing and keeps the interval', () => {
+  const state = normalizePricingState({ sync: { intervalMs: 21600000 } })
+  assert.equal(state.sync.autoEnabled, true)
+  assert.equal(state.sync.intervalMs, 21600000)
+})
+
+test('preserves explicit choices and keeps malformed auto sync values disabled', () => {
+  assert.equal(normalizePricingState({ sync: { autoEnabled: true } }).sync.autoEnabled, true)
+  const disabled = normalizePricingState({ sync: { autoEnabled: false } })
+  assert.equal(disabled.sync.autoEnabled, false)
+  assert.equal(serializePricingState(disabled).sync.autoEnabled, false)
+  assert.equal(normalizePricingState(serializePricingState(disabled)).sync.autoEnabled, false)
+  for (const autoEnabled of [null, 1, 'true', {}, []]) {
+    assert.equal(normalizePricingState({ sync: { autoEnabled } }).sync.autoEnabled, false)
+  }
 })

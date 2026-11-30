@@ -32,7 +32,7 @@ function makeRequest(method, headers = {}, body = '') {
   }
 }
 
-async function createApp({ key = 'test-key', workspaces = [], withStorage = false, sessions = [], events = new Map(), listSessions: listSessionsOverride, readSession: readSessionOverride, ledgerSeed = {}, storage: storageUnitOverride, openStorage: openStorageOverride, timeout: timeoutOverride } = {}) {
+async function createApp({ key = 'test-key', workspaces = [], withStorage = false, sessions = [], events = new Map(), listSessions: listSessionsOverride, readSession: readSessionOverride, ledgerSeed = {}, storage: storageUnitOverride, pricingStorage: pricingStorageOverride, openStorage: openStorageOverride, timeout: timeoutOverride } = {}) {
   const routes = new Map()
   const cleanups = []
   const listeners = {}
@@ -58,6 +58,14 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
     if (!storageUnit.records) storageUnit.records = {}
     if (!storageUnit.records.sessions) storageUnit.records.sessions = {}
     Object.assign(storageUnit.records.sessions, ledgerSeed)
+  }
+  // Keep route/editor fixtures offline; pricing-sync.test.js covers default-on scheduling.
+  const pricingStorageUnit = pricingStorageOverride || {
+    saved: [],
+    global: { pricing: { sync: { autoEnabled: false } } },
+    async loadAll() { return { global: this.global, tables: {} } },
+    async setGlobal(value) { this.saved.push(value); this.global = value },
+    async close() {},
   }
   const webServer = {
     register(route) {
@@ -100,7 +108,7 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
       if (service === 'settings') return { get: () => ({}) }
       if (service === 'storage') {
         return withStorage
-          ? { backend: { get: () => ({ kv: { open: openStorageOverride || (async () => storageUnit) } }) } }
+          ? { backend: { get: () => ({ kv: { open: openStorageOverride || (async ({ name }) => name === 'all_usage_pricing' ? pricingStorageUnit : storageUnit) } }) } }
           : undefined
       }
       if (service === 'webServer') return webServer
@@ -110,7 +118,7 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
   }
   apply(ctx)
   await new Promise((resolve) => setImmediate(resolve))
-  return { routes, storageUnit, cleanups, listeners }
+  return { routes, storageUnit, pricingStorageUnit, cleanups, listeners }
 }
 
 async function call(app, path, request) {
@@ -570,10 +578,11 @@ test('reports alias persistence failure and retries the same alias', async () =>
 test('reports pricing persistence failure and retries the same value', async () => {
   const attempts = []
   let failNext = true
+  // A recent sync isolates save receipts from the explicit enable request.
   const storage = {
     saved: [],
     records: { sessions: {} },
-    async loadAll() { return { global: {}, tables: this.records } },
+    async loadAll() { return { global: { pricing: { sync: { autoEnabled: false, lastSuccessAt: Date.now() } } }, tables: this.records } },
     async putRecord(table, key, value) { this.records[table][key] = value },
     async deleteRecord(table, key) { delete this.records[table][key] },
     async setGlobal(value) {
@@ -583,7 +592,7 @@ test('reports pricing persistence failure and retries the same value', async () 
     },
     async close() {},
   }
-  const app = await createApp({ withStorage: true, storage })
+  const app = await createApp({ withStorage: true, storage, pricingStorage: storage })
   const stats = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
   const headers = { host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080', 'x-all-usage-request-token': stats.json().requestToken }
   const body = JSON.stringify({ pricing: { sync: { autoEnabled: true } }, backfill: false })
@@ -696,9 +705,10 @@ test('binds concurrent pricing responses to their own saved snapshots', async ()
   const firstWriteGate = new Promise((resolve) => { releaseFirstWrite = resolve })
   const started = new Promise((resolve) => { firstWriteStarted = resolve })
   const writes = []
+  // A recent sync isolates save receipts from the explicit enable request.
   const storage = {
     records: { sessions: {} },
-    async loadAll() { return { global: {}, tables: this.records } },
+    async loadAll() { return { global: { pricing: { sync: { autoEnabled: false, lastSuccessAt: Date.now() } } }, tables: this.records } },
     async putRecord(table, key, value) { this.records[table][key] = value },
     async deleteRecord(table, key) { delete this.records[table][key] },
     async setGlobal(value) {
@@ -707,7 +717,7 @@ test('binds concurrent pricing responses to their own saved snapshots', async ()
     },
     async close() {},
   }
-  const app = await createApp({ withStorage: true, storage })
+  const app = await createApp({ withStorage: true, storage, pricingStorage: storage })
   const stats = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
   const headers = { host: '127.0.0.1:3080', origin: 'http://127.0.0.1:3080', 'x-all-usage-request-token': stats.json().requestToken }
   const request = (autoEnabled) => call(app, '/api/all-usage/pricing', makeRequest('POST', headers, JSON.stringify({ pricing: { sync: { autoEnabled } }, backfill: false })))
@@ -1075,7 +1085,7 @@ test('protects pricing configuration writes with loopback, origin, and process c
   assert.equal(allowed.status, 200)
   assert.equal(allowed.json().ok, true)
   assert.equal(allowed.json().pricing.sync.autoEnabled, false)
-  assert.ok(app.storageUnit.saved.some((entry) => entry.pricing?.sync?.autoEnabled === false))
+  assert.ok(app.pricingStorageUnit.saved.some((entry) => entry.pricing?.sync?.autoEnabled === false))
 })
 
 test('accepts writes from the desktop shell, which cannot send an Origin', async () => {
@@ -1092,7 +1102,7 @@ test('accepts writes from the desktop shell, which cannot send an Origin', async
   }, body))
   assert.equal(noOrigin.status, 200)
   assert.equal(noOrigin.json().ok, true)
-  assert.ok(app.storageUnit.saved.some((entry) => entry.pricing?.sync?.autoEnabled === false))
+  assert.ok(app.pricingStorageUnit.saved.some((entry) => entry.pricing?.sync?.autoEnabled === false))
   // The shell's own scheme is accepted when it does forward one.
   const shellOrigin = await call(app, '/api/all-usage/pricing', makeRequest('POST', {
     host: '127.0.0.1:3080',
@@ -1130,7 +1140,7 @@ test('waits for the persisted pricing state before serving reads and writes', as
     async setGlobal(value) { this.saved.push(value) },
     async close() {},
   }
-  const app = await createApp({ withStorage: true, storage: storageUnit })
+  const app = await createApp({ withStorage: true, storage: storageUnit, pricingStorage: storageUnit })
   // The GET must wait for the persisted configuration instead of reporting the
   // default (empty) state that exists before loadPricing resolves.
   const pendingRead = call(app, '/api/all-usage/pricing', makeRequest('GET', { host: '127.0.0.1:3080' }))
@@ -1164,7 +1174,7 @@ test('full snapshot waits for the persisted pricing state before responding', as
     async setGlobal(value) { this.saved.push(value) },
     async close() {},
   }
-  const app = await createApp({ withStorage: true, storage: storageUnit })
+  const app = await createApp({ withStorage: true, storage: storageUnit, pricingStorage: storageUnit })
   const pendingSnapshot = call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
   releaseLoad()
   const response = await pendingSnapshot
@@ -1183,7 +1193,7 @@ for (const disposeEarly of [false, true]) {
     const started = new Promise((resolve) => { writeStarted = resolve })
     const storage = {
       records: { sessions: {} },
-      async loadAll() { return { global: {}, tables: this.records } },
+      async loadAll() { return { global: { pricing: { sync: { autoEnabled: false } } }, tables: this.records } },
       async putRecord(table, key, value) {
         if (blockWrites) { writeStarted(); await writeGate }
         if (!this.records[table]) this.records[table] = {}
@@ -1197,7 +1207,7 @@ for (const disposeEarly of [false, true]) {
     const ledgerSeed = {
       's-1': { version: 1, sessionId: 's-1', workspaceId: 'ws-1', turns: [{ key: '1', time: eventTime, workspaceId: 'ws-1' }], usage: [{ key: 's-1:step:1:1', seq: 2, time: eventTime, workspaceId: 'ws-1', modelId: 'custom / unknown', values: { input: 10, output: 20, cacheRead: 0, cacheWrite: 0, reasoning: 0 } }] },
     }
-    const app = await createApp({ withStorage: true, storage, ledgerSeed, workspaces: [{ id: 'ws-1', path: 'G:/fixture/one' }] })
+    const app = await createApp({ withStorage: true, storage, pricingStorage: storage, ledgerSeed, workspaces: [{ id: 'ws-1', path: 'G:/fixture/one' }] })
     let cleanup
     const dispose = () => {
       if (cleanup === undefined) cleanup = Promise.all(app.cleanups.map((fn) => fn()).filter((value) => value && typeof value.then === 'function'))

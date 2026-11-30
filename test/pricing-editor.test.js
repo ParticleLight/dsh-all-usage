@@ -62,6 +62,14 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
     if (!storageUnit.records.sessions) storageUnit.records.sessions = {}
     Object.assign(storageUnit.records.sessions, ledgerSeed)
   }
+  // Keep route/editor fixtures offline; pricing-sync.test.js covers default-on scheduling.
+  const pricingStorageUnit = {
+    saved: [],
+    global: { pricing: { sync: { autoEnabled: false } } },
+    async loadAll() { return { global: this.global, tables: {} } },
+    async setGlobal(value) { this.saved.push(value); this.global = value },
+    async close() {},
+  }
   const webServer = {
     register(route) {
       routes.set(route.path, route.handler)
@@ -97,7 +105,7 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
     get(service) {
       if (service === 'credentials') return { resolve: async () => ({ value: key }) }
       if (service === 'settings') return { get: () => ({}) }
-      if (service === 'storage') return withStorage ? { backend: { get: () => ({ kv: { open: async () => storageUnit } }) } } : undefined
+      if (service === 'storage') return withStorage ? { backend: { get: () => ({ kv: { open: async ({ name }) => name === 'all_usage_pricing' ? pricingStorageUnit : storageUnit } }) } } : undefined
       if (service === 'webServer') return webServer
       if (service === 'sessionPersistence') return { listSnapshots: async () => [] }
       return undefined
@@ -105,7 +113,7 @@ async function createApp({ key = 'test-key', workspaces = [], withStorage = fals
   }
   apply(ctx)
   await new Promise((resolve) => setImmediate(resolve))
-  return { routes, storageUnit, cleanups, listeners }
+  return { routes, storageUnit, pricingStorageUnit, cleanups, listeners }
 }
 
 async function call(app, path, request) {

@@ -24,6 +24,7 @@
 
 - **浅色与深色使用一致的数据颜色** —— 趋势图、圆环图、估算成本和缓存命中率的彩色逐项对齐，提示框文字继续跟随主题。
 - **图标与文字含义一致** —— 用量统计、模型、供应商、数据维护、预览和调用次数等改用对应含义的图标。
+- **价格目录自动同步默认开启** —— 未配置时首次立即同步，此后每 6 小时同步一次；失败后按周期重试，已保存的关闭设置保持不变。
 ### Features
 
 - **Usage Statistics can appear in the left sidebar** — choose Bottom Sidebar, Left Sidebar, or Show in Both under Display Location; the preference survives a refresh.
@@ -47,6 +48,7 @@
 
 - **Light and dark themes share the same data colours** — trend charts, donut charts, estimated cost, and cache hit rate use matching colours, while tooltip text continues to follow the theme.
 - **Icons match their labels** — usage statistics, models, providers, maintenance, previews, and call counts use icons that reflect their meaning.
+- **Price catalog sync is enabled by default** — when no preference is set, it syncs once immediately and then every 6 hours; failures are retried on schedule, and a saved choice to turn it off is preserved.
 
 ## v1.2.4（2026-11-11）
 ### 新功能

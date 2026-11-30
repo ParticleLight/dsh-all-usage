@@ -18,8 +18,8 @@ const pricingEnd = source.indexOf('    function pricingModelKey')
 assert.notEqual(pricingStart, -1, 'pricing helper start must exist')
 assert.notEqual(pricingEnd, -1, 'pricing helper end must exist')
 const pricingContext = {}
-vm.runInNewContext(source.slice(pricingStart, pricingEnd) + '\nglobalThis.__pricingHelpers = { pricingUsedModelsOf, pricingDraftAfterSync, validPricingRateDraft, pricingDraftValidationError, pricingRowKey, pricingRowBasis, pricingBasisKey, pricingOverrideIndex, pricingMappingIndex, pricingRowsOf, pricingDraftUpsertOverride, pricingDraftSetRate, pricingDraftWithoutOverride, pricingDraftSetMapping, pricingDraftWithoutMapping, pricingDraftSetMappingField, pricingTierDraftAdd, pricingTierDraftUpdate, pricingTierDraftRemove, pricingTimeTextToMinute, pricingMinuteToTimeText, pricingDateTextToUtc, pricingTemporalDraftOfPlan, pricingTemporalDraftDefault, pricingTemporalDraftClone, pricingTemporalDraftWithRule, pricingTemporalDraftWithoutRule, pricingTemporalDraftToggleWeekday, pricingTemporalDraftValidationError, pricingTemporalPlanFromDraft, pricingRatesEqual, pricingTiersEqual, pricingRowViewEqual, pricingRowPropsEqual, pricingHolidayDatesFromText, pricingHolidayTextMerge }', pricingContext)
-const { pricingUsedModelsOf, pricingDraftAfterSync, validPricingRateDraft, pricingDraftValidationError, pricingRowKey, pricingRowBasis, pricingBasisKey, pricingOverrideIndex, pricingMappingIndex, pricingRowsOf, pricingDraftUpsertOverride, pricingDraftSetRate, pricingDraftWithoutOverride, pricingDraftSetMapping, pricingDraftWithoutMapping, pricingDraftSetMappingField, pricingTierDraftAdd, pricingTierDraftUpdate, pricingTierDraftRemove, pricingTimeTextToMinute, pricingMinuteToTimeText, pricingDateTextToUtc, pricingTemporalDraftOfPlan, pricingTemporalDraftDefault, pricingTemporalDraftClone, pricingTemporalDraftWithRule, pricingTemporalDraftWithoutRule, pricingTemporalDraftToggleWeekday, pricingTemporalDraftValidationError, pricingTemporalPlanFromDraft, pricingRatesEqual, pricingTiersEqual, pricingRowViewEqual, pricingRowPropsEqual, pricingHolidayDatesFromText, pricingHolidayTextMerge } = pricingContext.__pricingHelpers
+vm.runInNewContext(source.slice(pricingStart, pricingEnd) + '\nglobalThis.__pricingHelpers = { pricingDraftOf, pricingUsedModelsOf, pricingDraftAfterSync, validPricingRateDraft, pricingDraftValidationError, pricingRowKey, pricingRowBasis, pricingBasisKey, pricingOverrideIndex, pricingMappingIndex, pricingRowsOf, pricingDraftUpsertOverride, pricingDraftSetRate, pricingDraftWithoutOverride, pricingDraftSetMapping, pricingDraftWithoutMapping, pricingDraftSetMappingField, pricingTierDraftAdd, pricingTierDraftUpdate, pricingTierDraftRemove, pricingTimeTextToMinute, pricingMinuteToTimeText, pricingDateTextToUtc, pricingTemporalDraftOfPlan, pricingTemporalDraftDefault, pricingTemporalDraftClone, pricingTemporalDraftWithRule, pricingTemporalDraftWithoutRule, pricingTemporalDraftToggleWeekday, pricingTemporalDraftValidationError, pricingTemporalPlanFromDraft, pricingRatesEqual, pricingTiersEqual, pricingRowViewEqual, pricingRowPropsEqual, pricingHolidayDatesFromText, pricingHolidayTextMerge }', pricingContext)
+const { pricingDraftOf, pricingUsedModelsOf, pricingDraftAfterSync, validPricingRateDraft, pricingDraftValidationError, pricingRowKey, pricingRowBasis, pricingBasisKey, pricingOverrideIndex, pricingMappingIndex, pricingRowsOf, pricingDraftUpsertOverride, pricingDraftSetRate, pricingDraftWithoutOverride, pricingDraftSetMapping, pricingDraftWithoutMapping, pricingDraftSetMappingField, pricingTierDraftAdd, pricingTierDraftUpdate, pricingTierDraftRemove, pricingTimeTextToMinute, pricingMinuteToTimeText, pricingDateTextToUtc, pricingTemporalDraftOfPlan, pricingTemporalDraftDefault, pricingTemporalDraftClone, pricingTemporalDraftWithRule, pricingTemporalDraftWithoutRule, pricingTemporalDraftToggleWeekday, pricingTemporalDraftValidationError, pricingTemporalPlanFromDraft, pricingRatesEqual, pricingTiersEqual, pricingRowViewEqual, pricingRowPropsEqual, pricingHolidayDatesFromText, pricingHolidayTextMerge } = pricingContext.__pricingHelpers
 
 test('compares full snapshot and status by instance plus revision', () => {
   const snapshot = { instanceId: 'host-a', revision: 7, scan: { done: true } }
@@ -87,6 +87,22 @@ test('validates pricing drafts with the same decimal grammar as the host', () =>
   for (const value of ['', '.5', '1.', '-1', '1e25', '1e-25', '9'.repeat(41), 'NaN', 'Infinity']) assert.equal(validPricingRateDraft(value), false, value)
   assert.equal(pricingDraftValidationError({ mappings: [], overrides: [{ modelId: 'manual', input: '.5', output: '1', cacheRead: '0', cacheWrite: '0', tiers: [] }] }), 'override')
   assert.equal(pricingDraftValidationError({ mappings: [{ model: 'alias', catalogModelId: 'official', inputTokenSemantics: 'fresh', multiplier: '1.' }], overrides: [] }), 'mapping')
+})
+
+test('defaults unconfigured pricing sync to enabled every six hours', () => {
+  for (const pricing of [undefined, null, {}, { config: null }, { config: {} }, { config: { sync: null } }, { config: { sync: {} } }]) {
+    const draft = pricingDraftOf(pricing)
+    assert.equal(draft.sync.autoEnabled, true)
+    assert.equal(draft.sync.intervalMs, 21600000)
+  }
+})
+
+test('preserves explicitly saved pricing sync choices and treats malformed values as off', () => {
+  assert.equal(pricingDraftOf({ config: { sync: { autoEnabled: false } } }).sync.autoEnabled, false)
+  assert.equal(pricingDraftOf({ config: { sync: { autoEnabled: true } } }).sync.autoEnabled, true)
+  for (const autoEnabled of [null, 0, 1, 'true', 'false']) {
+    assert.equal(pricingDraftOf({ config: { sync: { autoEnabled } } }).sync.autoEnabled, false, String(autoEnabled))
+  }
 })
 
 test('hydrates shared tier schedules and preserves unsaved drafts after sync', () => {
