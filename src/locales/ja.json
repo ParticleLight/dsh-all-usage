@@ -122,7 +122,6 @@
   "Display model": "表示モデル",
   "Effective after a mapping is set": "マッピング設定後に有効",
   "Effective from (UTC, empty = all history)": "有効開始（UTC、空欄 = 全履歴）",
-  "Enable 6-hour automatic sync": "6 時間ごとの自動同期を有効にする",
   "Enable time-of-day pricing": "時間帯別料金を有効にする",
   "End date": "終了日",
   "End date must be on or after the start date": "終了日は開始日以降にしてください",
@@ -168,8 +167,6 @@
   "Last 7 Days": "過去 7 日",
   "Last 90 Days": "過去 90 日",
   "Last 90 days": "過去 90 日",
-  "Last success: ": "最終成功：",
-  "Last sync failed: ": "前回の同期に失敗：",
   "Latest v": "最新 v",
   "Ledger recovery": "台帳復元",
   "Ledger reuse": "台帳再利用",
@@ -223,7 +220,6 @@
   "No workspaces yet": "ワークスペースはまだありません",
   "Not a ledger route": "台帳ルートではありません",
   "Not configured": "未設定",
-  "Not synced yet": "未同期",
   "OFF": "オフ",
   "Off-peak": "オフピーク",
   "Off-peak (no rule match) uses the row base rates, peak uses the rule rates. Weekdays and times are UTC.": "オフピーク（ルール未一致）はこの行の基本レート、ピークはルールのレートを使用します。曜日と時刻は UTC です。",
@@ -437,5 +433,12 @@
   "Exchange rate unavailable; showing original currency.": "為替レートを取得できないため、元の通貨で表示しています。",
   "Using a cached reference exchange rate.": "キャッシュ済みの参考為替レートを使用しています。",
   "Reference rate: 1 USD = {rate} CNY · {date}": "参考レート：1 USD = {rate} CNY · {date}",
-  "ECB reference rates via Frankfurter": "欧州中央銀行の参考為替レート（Frankfurter 経由）"
+  "ECB reference rates via Frankfurter": "欧州中央銀行の参考為替レート（Frankfurter 経由）",
+  "Enable 6-hour price and exchange-rate sync": "価格と為替レートを 6 時間ごとに同期",
+  "Sync exchange rate": "為替レートを同期",
+  "Syncing exchange rate…": "為替レートを同期中…",
+  "Exchange-rate endpoint is not loaded; restart DSH and try again.": "為替レートのエンドポイントが読み込まれていません。DSH を再起動して再試行してください。",
+  "Last price sync: ": "前回の価格同期：",
+  "Prices not synced yet": "価格はまだ同期されていません",
+  "Price sync failed: ": "価格の同期に失敗："
 }

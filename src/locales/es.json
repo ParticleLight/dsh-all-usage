@@ -122,7 +122,6 @@
   "Display model": "Modelo mostrado",
   "Effective after a mapping is set": "Se aplica tras definir una asignación",
   "Effective from (UTC, empty = all history)": "Vigente desde (UTC, vacío = todo el historial)",
-  "Enable 6-hour automatic sync": "Habilitar la sincronización automática cada 6 horas",
   "Enable time-of-day pricing": "Habilitar los precios por franja horaria",
   "End date": "Fecha de fin",
   "End date must be on or after the start date": "La fecha de fin debe ser igual o posterior a la fecha de inicio",
@@ -168,8 +167,6 @@
   "Last 7 Days": "Últimos 7 días",
   "Last 90 Days": "Últimos 90 días",
   "Last 90 days": "Últimos 90 días",
-  "Last success: ": "Último éxito: ",
-  "Last sync failed: ": "Última sincronización fallida: ",
   "Latest v": "Última versión v",
   "Ledger recovery": "Recuperación del registro",
   "Ledger reuse": "Reutilización del registro",
@@ -223,7 +220,6 @@
   "No workspaces yet": "Aún no hay espacios de trabajo",
   "Not a ledger route": "No es una ruta del registro",
   "Not configured": "Sin configurar",
-  "Not synced yet": "Aún sin sincronizar",
   "OFF": "Valle",
   "Off-peak": "Fuera de pico",
   "Off-peak (no rule match) uses the row base rates, peak uses the rule rates. Weekdays and times are UTC.": "Fuera de pico (sin regla aplicable) se usan las tarifas base de la fila; en pico, las tarifas de la regla. Los días y las horas son UTC.",
@@ -437,5 +433,12 @@
   "Exchange rate unavailable; showing original currency.": "Tipo de cambio no disponible; se muestra la moneda original.",
   "Using a cached reference exchange rate.": "Se usa un tipo de cambio de referencia guardado en caché.",
   "Reference rate: 1 USD = {rate} CNY · {date}": "Tipo de cambio de referencia: 1 USD = {rate} CNY · {date}",
-  "ECB reference rates via Frankfurter": "Tipos de cambio de referencia del BCE vía Frankfurter"
+  "ECB reference rates via Frankfurter": "Tipos de cambio de referencia del BCE vía Frankfurter",
+  "Enable 6-hour price and exchange-rate sync": "Sincronizar precios y tipos de cambio cada 6 horas",
+  "Sync exchange rate": "Sincronizar tipo de cambio",
+  "Syncing exchange rate…": "Sincronizando tipo de cambio…",
+  "Exchange-rate endpoint is not loaded; restart DSH and try again.": "El endpoint de tipos de cambio no está cargado; reinicia DSH y vuelve a intentarlo.",
+  "Last price sync: ": "Última sincronización de precios: ",
+  "Prices not synced yet": "Precios aún sin sincronizar",
+  "Price sync failed: ": "Error al sincronizar precios: "
 }

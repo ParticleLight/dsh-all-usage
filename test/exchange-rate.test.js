@@ -111,23 +111,22 @@ test('merges concurrent forced and ordinary requests, including a refresh of fre
   assert.equal(values.every((value) => value.rate === '7.1'), true)
   assert.equal(h.timers.size, 0)
 })
-test('a first failure at clock zero enforces five minutes even for forced reads', async () => {
+test('ordinary reads honor the five-minute failure cooldown while force retries immediately', async () => {
   let broken = true
   const h = runtime(async () => { if (broken) throw new Error('offline'); return reply() })
   const first = await h.api.fetchExchangeRate()
   assert.equal(first.status, 'error')
   assert.equal(first.rate, null)
   assert.equal(first.date, null)
-  assert.equal((await h.api.fetchExchangeRate(true)).status, 'error')
+  assert.equal((await h.api.fetchExchangeRate()).status, 'error')
   h.advance(BACKOFF - 1)
   await h.api.fetchExchangeRate()
-  assert.equal(h.calls.length, 1)
+  assert.equal(h.calls.length, 1, 'ordinary polling does not retry before five minutes')
   broken = false
-  h.advance(1)
-  assert.equal((await h.api.fetchExchangeRate()).status, 'ok')
+  assert.equal((await h.api.fetchExchangeRate(true)).status, 'ok', 'explicit force bypasses failure cooldown')
   assert.equal(h.calls.length, 2)
 })
-test('a failed refresh stays stale through cooldown even when the previous success is fresh', async () => {
+test('failed refresh keeps stale data, force bypasses cooldown, and ordinary polling waits five minutes', async () => {
   let broken = false
   const h = runtime(async () => { if (broken) throw new Error('offline'); return reply(7.2) })
   const good = await h.api.fetchExchangeRate()
@@ -137,13 +136,14 @@ test('a failed refresh stays stale through cooldown even when the previous succe
   assert.equal(stale.status, 'stale')
   for (const key of ['base', 'quote', 'rate', 'date', 'fetchedAt', 'source']) assert.equal(stale[key], good[key])
   assert.equal((await h.api.fetchExchangeRate()).status, 'stale')
-  await h.api.fetchExchangeRate(true)
   assert.equal(h.calls.length, 2)
-  h.advance(BACKOFF)
+  assert.equal((await h.api.fetchExchangeRate(true)).status, 'stale')
+  assert.equal(h.calls.length, 3, 'explicit force retries during failure cooldown')
+  h.advance(BACKOFF - 1)
   assert.equal((await h.api.fetchExchangeRate()).status, 'stale')
-  assert.equal(h.calls.length, 3, 'retry after cooldown even while old success is younger than one hour')
+  assert.equal(h.calls.length, 3, 'ordinary polling waits five minutes from the latest failure')
   broken = false
-  h.advance(BACKOFF)
+  h.advance(1)
   assert.equal((await h.api.fetchExchangeRate()).status, 'ok')
   assert.equal(h.calls.length, 4)
 })
@@ -212,7 +212,7 @@ for (const stage of ['fetch', 'body']) {
     assert.equal(h.timers.size, 0)
     gate.resolve(stage === 'fetch' ? reply() : JSON.stringify(ratePayload()))
     await new Promise((done) => setImmediate(done))
-    assert.equal((await h.api.fetchExchangeRate(true)).status, 'error', 'late completion must not publish success')
+    assert.equal((await h.api.fetchExchangeRate()).status, 'error', 'late completion must not publish success')
     assert.equal(h.calls.length, 1)
   })
 }

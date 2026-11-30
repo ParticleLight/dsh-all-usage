@@ -122,7 +122,6 @@
   "Display model": "Отображаемая модель",
   "Effective after a mapping is set": "Действует после настройки сопоставления",
   "Effective from (UTC, empty = all history)": "Действует с (UTC, пусто = вся история)",
-  "Enable 6-hour automatic sync": "Включить автосинхронизацию каждые 6 часов",
   "Enable time-of-day pricing": "Включить тарификацию по времени суток",
   "End date": "Дата окончания",
   "End date must be on or after the start date": "Дата окончания не может быть раньше даты начала",
@@ -168,8 +167,6 @@
   "Last 7 Days": "Последние 7 дней",
   "Last 90 Days": "Последние 90 дней",
   "Last 90 days": "Последние 90 дней",
-  "Last success: ": "Последняя успешная: ",
-  "Last sync failed: ": "Последняя синхронизация не удалась: ",
   "Latest v": "Последняя v",
   "Ledger recovery": "Восстановление реестра",
   "Ledger reuse": "Повторное использование реестра",
@@ -223,7 +220,6 @@
   "No workspaces yet": "Пока нет рабочих пространств",
   "Not a ledger route": "Не из реестра",
   "Not configured": "Не настроено",
-  "Not synced yet": "Ещё не синхронизировано",
   "OFF": "Вне пика",
   "Off-peak": "Вне пика",
   "Off-peak (no rule match) uses the row base rates, peak uses the rule rates. Weekdays and times are UTC.": "Вне пика (нет совпадения с правилом) действуют базовые ставки строки, в пик — ставки правила. Дни недели и время — по UTC.",
@@ -437,5 +433,12 @@
   "Exchange rate unavailable; showing original currency.": "Курс валют недоступен; отображается исходная валюта.",
   "Using a cached reference exchange rate.": "Используется справочный курс валют из кэша.",
   "Reference rate: 1 USD = {rate} CNY · {date}": "Справочный курс: 1 USD = {rate} CNY · {date}",
-  "ECB reference rates via Frankfurter": "Справочные курсы ЕЦБ через Frankfurter"
+  "ECB reference rates via Frankfurter": "Справочные курсы ЕЦБ через Frankfurter",
+  "Enable 6-hour price and exchange-rate sync": "Синхронизация цен и курсов валют каждые 6 часов",
+  "Sync exchange rate": "Синхронизировать курс валют",
+  "Syncing exchange rate…": "Синхронизация курса валют…",
+  "Exchange-rate endpoint is not loaded; restart DSH and try again.": "Интерфейс курсов валют не загружен. Перезапустите DSH и повторите попытку.",
+  "Last price sync: ": "Последняя синхронизация цен: ",
+  "Prices not synced yet": "Цены ещё не синхронизированы",
+  "Price sync failed: ": "Синхронизация цен не удалась: "
 }

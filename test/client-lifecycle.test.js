@@ -22,7 +22,7 @@ function harness() {
     stats: { aliases: { a: 'old-a', b: 'old-b' } }, aliasDrafts: { a: 'new-a', b: 'old-b' }, aliasSaving: false, aliasOpen: true,
     pricingDraft: { sync: { autoEnabled: false }, overrides: [{ model: 'local', input: '7', temporalPricing: { policies: [{ effectiveFrom: 123 }] } }] },
     pricingTemporalDrafts: { row: { effectiveFrom: '2026-11-28', dateMeta: { originalInstant: 123, edited: true, inputShift: 480, editedInstant: 456 } } },
-    pricingSaving: false, pricingSyncing: false, pricingSyncSaving: false, pricingOpen: true,
+    pricingSaving: false, pricingSyncing: false, pricingSyncSaving: false, exchangeRateSyncing: false, pricingOpen: true,
     archiveBusy: false, archiveDays: '90', archivePlan: { records: 1 }, archiveConfirm: true,
     pricingHolidayLoading: false, pricingHolidayYear: '2026', detailView: 'logs', language: 'en',
   }
@@ -42,6 +42,7 @@ function harness() {
     requestTokenRef: { current: 'token-a' }, aliasPendingRef: { current: new Set() },
     pricingOpenRef: { current: true }, pricingModelSearchTimerRef: { current: {} }, pricingModelSearchSeqRef: { current: {} }, pricingSearchEpochRef: { current: 0 },
     refreshVersionRef: { current() {} }, refreshPricingPanelRef: { current() {} }, refreshRef: { current() {} }, refreshStatsRef: { current() {} },
+    refreshExchangeRateRef: { current: (...args) => publications.push(['exchangeRate', ...args]) },
     timer: { interval: (callback) => { const entry = { callback, cancelled: false }; intervals.push(entry); return () => { entry.cancelled = true } } },
     setTimeout: (callback) => { const id = timers.size + 1; timers.set(id, callback); return id }, clearTimeout: (id) => timers.delete(id),
     invalidatePricingSearches: () => { context.pricingSearchEpochRef.current += 1 },

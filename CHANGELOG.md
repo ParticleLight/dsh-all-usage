@@ -6,7 +6,7 @@
 - **用量统计可放在左侧边栏** —— 「显示位置」可选底侧边栏、左侧边栏或均显示，刷新后保留选择。
 - **支持 DSH 0.2.2-rc.5** —— 新增此精确版本的兼容声明，保留原有版本支持。
 - **DeepSeek 余额币种跟随语言** —— 中文显示人民币，其他七种语言显示美元；优先使用账户返回的对应币种，缺少时按参考汇率换算，汇率不可用时保留原币种并提示。
-- **估算成本可选择人民币或美元显示** —— 在成本设置中切换，选择保存在本机；仅换算显示，模型价格和已存成本仍按美元计价。
+- **估算成本可选择人民币或美元显示** —— 在成本设置中切换，选择保存在本机；人民币金额为已计算美元金额乘以参考汇率，仅影响显示，模型单价和已存账本成本仍使用美元。
 ### 修复
 
 - **请求日志 CSV 不再静默截断于 10,000 条** —— 读取到分页结束；游标异常或数据版本变化时明确报错，避免下载不完整文件。
@@ -26,13 +26,13 @@
 
 - **浅色与深色使用一致的数据颜色** —— 趋势图、圆环图、估算成本和缓存命中率的彩色逐项对齐，提示框文字继续跟随主题。
 - **图标与文字含义一致** —— 用量统计、模型、供应商、数据维护、预览和调用次数等改用对应含义的图标。
-- **价格目录自动同步默认开启** —— 未配置时首次立即同步，此后每 6 小时同步一次；失败后按周期重试，已保存的关闭设置保持不变。
+- **价格与汇率自动同步默认开启** —— 未配置时首次立即同步，此后每 6 小时更新；失败后按周期重试，汇率也可手动同步或独立重试，已保存的关闭设置保持不变。
 ### Features
 
 - **Usage Statistics can appear in the left sidebar** — choose Bottom Sidebar, Left Sidebar, or Show in Both under Display Location; the preference survives a refresh.
 - **DSH 0.2.2-rc.5 is supported** — compatibility now includes this exact version while retaining support for the existing versions.
 - **DeepSeek balance currency follows the interface language** — Chinese shows CNY and the other seven languages show USD; the matching account currency takes priority, otherwise a reference rate is used. If the rate is unavailable, the original currency is kept with a notice.
-- **Estimated costs can be displayed in CNY or USD** — choose a currency in cost settings; the preference is saved on this machine. Conversion affects display only; model prices and stored costs remain in USD.
+- **Estimated costs can be displayed in CNY or USD** — choose a currency in cost settings; the preference is saved on this machine. CNY is the already-calculated USD amount multiplied by the reference rate for display only; model prices and stored ledger costs remain in USD.
 ### Fixes
 
 - **Request-log CSV exports no longer stop silently at 10,000 rows** — pagination runs to completion; invalid cursors or a changed data revision report an error instead of downloading a partial file.
@@ -52,7 +52,7 @@
 
 - **Light and dark themes share the same data colours** — trend charts, donut charts, estimated cost, and cache hit rate use matching colours, while tooltip text continues to follow the theme.
 - **Icons match their labels** — usage statistics, models, providers, maintenance, previews, and call counts use icons that reflect their meaning.
-- **Price catalog sync is enabled by default** — when no preference is set, it syncs once immediately and then every 6 hours; failures are retried on schedule, and a saved choice to turn it off is preserved.
+- **Price and exchange-rate sync is enabled by default** — with no saved preference, both sync immediately and then every 6 hours. Failures retry on schedule; the exchange rate can also be synced manually or retried independently, and a saved choice to turn automatic sync off is preserved.
 
 ## v1.2.4（2026-11-11）
 ### 新功能

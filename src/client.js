@@ -598,6 +598,7 @@ window.__ModuleLoader__.load({
     }
     function exchangeRateNotice(exchangeRate, language) {
       if (exchangeRate === null || exchangeRate === undefined) return pick(language, '正在加载参考汇率…', 'Loading reference exchange rate…')
+      if (exchangeRate.messageCode === 'exchange-rate-host-unavailable') return pick(language, '当前宿主未加载汇率接口，请重启 DSH 后重试。', 'Exchange-rate endpoint is not loaded; restart DSH and try again.')
       if (referenceRateOf(exchangeRate) === null) return pick(language, '汇率暂不可用，显示原币种。', 'Exchange rate unavailable; showing original currency.')
       return exchangeRate.status === 'stale' ? pick(language, '正在使用缓存的参考汇率。', 'Using a cached reference exchange rate.') : ''
     }
@@ -3651,7 +3652,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       return r.json()
     })
     const getExchangeRate = (force, requestToken) => fetch('/api/all-usage/exchange-rate' + (force ? '?force=1' : ''), { headers: { accept: 'application/json', 'x-all-usage-request-token': requestToken } }).then((response) => {
-      if (!response.ok) throw new Error('HTTP ' + response.status)
+      if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { status: response.status })
       return response.json()
     })
     const readWriteResponse = async (response) => {
@@ -3665,6 +3666,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           error.applied = data.applied
           error.persisted = data.persisted
           error.reestimated = data.reestimated
+          error.exchangeRate = data.exchangeRate
           error.stage = data.stage
         }
         throw error
@@ -4142,22 +4144,27 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       const [exchangeRate, setExchangeRate] = React.useState(null)
       const costDisplayOptions = React.useMemo(() => ({ currency: costCurrency, exchangeRate }), [costCurrency, exchangeRate])
       const refreshExchangeRateRef = React.useRef(() => {})
+      const [exchangeRateSyncing, setExchangeRateSyncing] = React.useState(false)
       const exchangeRateToken = stats && typeof stats.requestToken === 'string' ? stats.requestToken : ''
       const balanceDisplay = balanceMoneyDisplay(balance && balance.status === 'ok' ? balance.currencies : [], language, exchangeRate)
       const needsExchangeRate = costCurrency === 'CNY' || balanceDisplay.needsRate
       React.useEffect(() => {
-        if (!needsExchangeRate || exchangeRateToken === '') { refreshExchangeRateRef.current = () => {}; return undefined }
+        setExchangeRateSyncing(false)
+        if (exchangeRateToken === '') { refreshExchangeRateRef.current = () => {}; return undefined }
         let alive = true
         let sequence = 0
-        const refresh = (force) => {
+        const refresh = (force, supplied) => {
           const current = ++sequence
-          getExchangeRate(force === true, exchangeRateToken).then((data) => {
+          if (supplied && typeof supplied === 'object') { setExchangeRate(supplied); setExchangeRateSyncing(false); return Promise.resolve(supplied) }
+          if (force === true) setExchangeRateSyncing(true)
+          return getExchangeRate(force === true, exchangeRateToken).then((data) => {
             if (alive && current === sequence) setExchangeRate(data && typeof data === 'object' ? data : { status: 'error' })
-          }, () => { if (alive && current === sequence) setExchangeRate({ status: 'error' }) })
+          }, (reason) => { if (alive && current === sequence) setExchangeRate({ status: 'error', messageCode: reason && reason.status === 404 ? 'exchange-rate-host-unavailable' : 'exchange-rate-fetch-failed' }) })
+            .finally(() => { if (alive && current === sequence) setExchangeRateSyncing(false) })
         }
         refreshExchangeRateRef.current = refresh
-        refresh(false)
-        const dispose = timer.interval(() => refresh(false), 300000)
+        let dispose = () => {}
+        if (needsExchangeRate) { refresh(false); dispose = timer.interval(() => refresh(false), 300000) }
         return () => { alive = false; sequence += 1; dispose(); refreshExchangeRateRef.current = () => {} }
       }, [needsExchangeRate, exchangeRateToken])
       const [range, setRange] = React.useState(() => usageUiState.range || 'today')
@@ -4808,7 +4815,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
         activeCustomRange,
       }), [queryScope, queryReady, queryResult, activeDayRows, stats, range, useUtc, activeCustomRangeKey])
       const trendAnimationKey = queryUsable && queryResult ? queryKey + ':' + (queryVersion(queryResult) || 'query') : queryKey
-      const pricingRenderRevision = React.useMemo(() => ({}), [pricingOpen, pricingDraft, pricingLoading, pricingSaving, pricingSyncing, pricingSyncSaving, pricingError, currentPricing, pricingSummary, pricingRows, pricingOpenEditor, pricingTemporalDrafts, pricingModelSearchText, pricingModelSearchOpen, pricingModelSearchOptions, stats, language, costCurrency, exchangeRate])
+      const pricingRenderRevision = React.useMemo(() => ({}), [pricingOpen, pricingDraft, pricingLoading, pricingSaving, pricingSyncing, pricingSyncSaving, pricingError, currentPricing, pricingSummary, pricingRows, pricingOpenEditor, pricingTemporalDrafts, pricingModelSearchText, pricingModelSearchOpen, pricingModelSearchOptions, stats, language, costCurrency, exchangeRate, exchangeRateSyncing])
       const modelDonutItems = React.useMemo(() => modelRows.map((row, index) => ({ label: row.model, value: wsTotal(row), cost: row.cost, color: DONUT_COLORS[index % DONUT_COLORS.length], iconKey: modelView === 'route' ? (() => { const icon = resolveModelIcon(row); return icon === null ? null : icon.key })() : (row.iconKey === undefined ? null : row.iconKey) })), [modelRows, modelView])
       const workspaceDonutItems = React.useMemo(() => rows.map((row, index) => ({ label: wsTitle(row.workspaceId), value: wsTotal(row), cost: row.cost, color: DONUT_COLORS[index % DONUT_COLORS.length] })), [rows, wsTitle])
       const toggleTrendSeries = React.useCallback((key) => {
@@ -5001,13 +5008,14 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       const syncPricingNow = () => {
         const epoch = lifecycle.capture()
         if (!lifecycle.isCurrent(epoch)) return
-        if (pricingSaving || pricingSyncing || pricingSyncSaving) return
+        if (pricingSaving || pricingSyncing || pricingSyncSaving || exchangeRateSyncing) return
         if (requestTokenRef.current === '') { setPricingError('token'); return }
         setPricingSyncing(true)
         setPricingError('')
         writeWithFreshToken(
           (token) => syncPricingRpc(token),
           (data) => {
+          refreshExchangeRateRef.current(true, data && data.exchangeRate)
           if (!data || data.ok !== true || !data.pricing) { setPricingError('sync'); return }
           // The synced catalog replaces the search corpus; invalidate searches
           // issued against the previous one before updating the panel.
@@ -5021,7 +5029,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           setPricingPickedTargets({})
             refreshRef.current()
           },
-          (reason) => { setPricingError(writeFailureCode(reason, 'sync')) }
+          (reason) => { refreshExchangeRateRef.current(true, reason && reason.exchangeRate); setPricingError(writeFailureCode(reason, 'sync')) }
         ).finally(() => { if (lifecycle.isCurrent(epoch)) setPricingSyncing(false) })
       }
       const updatePricingSync = (enabled) => {
@@ -5843,7 +5851,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
           ),
         ),
         React.createElement('div', { className: 'uh-pricing-note' }, tr('仅换算显示金额；单价与账本成本仍使用 USD。', 'Display conversion only; prices and stored costs remain in USD.')),
-        costCurrency === 'CNY' ? React.createElement('div', { className: 'uh-pricing-note', role: 'status' }, exchangeRateCaption(exchangeRate, language), exchangeRate && exchangeRate.status === 'stale' ? ' · ' + exchangeRateNotice(exchangeRate, language) : '') : null,
+        costCurrency === 'CNY' || balanceDisplay.needsRate || exchangeRate !== null ? React.createElement('div', { className: 'uh-pricing-note', role: 'status' }, exchangeRateCaption(exchangeRate, language), exchangeRate && exchangeRate.status === 'stale' ? ' · ' + exchangeRateNotice(exchangeRate, language) : '') : null,
       )
       const renderPricingPanel = () => pricingDraft !== null ? React.createElement('div', { className: 'uh-panel uh-pricing-panel uh-anim-panel' },
         React.createElement('div', { className: 'uh-pricing-head' },
@@ -5855,12 +5863,13 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
         React.createElement('div', { className: 'uh-pricing-toolbar' },
           React.createElement('label', { className: 'uh-pricing-switch' },
             React.createElement('input', { type: 'checkbox', checked: pricingDraft.sync.autoEnabled === true, disabled: pricingBusy, onChange: (event) => updatePricingSync(event.target.checked) }),
-            React.createElement('span', {}, tr('启用 6 小时自动同步', 'Enable 6-hour automatic sync')),
+            React.createElement('span', {}, tr('启用 6 小时价格与汇率同步', 'Enable 6-hour price and exchange-rate sync')),
           ),
-          React.createElement('span', { className: 'uh-note' }, pricingSyncSaving ? tr('保存中…', 'Saving…') : (pricingSync.lastSuccessAt > 0 ? tr('上次成功：', 'Last success: ') + new Date(pricingSync.lastSuccessAt).toLocaleString(intlLocale(language)) : tr('尚未同步', 'Not synced yet'))),
-          React.createElement('button', { type: 'button', className: 'uh-refresh', onClick: syncPricingNow, disabled: pricingBusy }, React.createElement(LineIcon, { name: 'refresh', size: 14 }), pricingSyncing ? tr('同步中…', 'Syncing…') : tr('立即同步', 'Sync now')),
+          React.createElement('span', { className: 'uh-note' }, pricingSyncSaving ? tr('保存中…', 'Saving…') : (pricingSync.lastSuccessAt > 0 ? tr('上次价格同步：', 'Last price sync: ') + new Date(pricingSync.lastSuccessAt).toLocaleString(intlLocale(language)) : tr('价格尚未同步', 'Prices not synced yet'))),
+          React.createElement('button', { type: 'button', className: 'uh-refresh', onClick: syncPricingNow, disabled: pricingBusy || exchangeRateSyncing }, React.createElement(LineIcon, { name: 'refresh', size: 14 }), pricingSyncing ? tr('同步中…', 'Syncing…') : tr('立即同步', 'Sync now')),
+          React.createElement('button', { type: 'button', className: 'uh-refresh', onClick: () => refreshExchangeRateRef.current(true), disabled: pricingBusy || exchangeRateSyncing || exchangeRateToken === '' }, React.createElement(LineIcon, { name: 'refresh', size: 14 }), exchangeRateSyncing ? tr('汇率同步中…', 'Syncing exchange rate…') : tr('同步汇率', 'Sync exchange rate')),
         ),
-        pricingSync.lastError ? React.createElement('div', { className: 'uh-pricing-error', role: 'alert' }, tr('上次同步失败：', 'Last sync failed: ') + pricingSync.lastError) : null,
+        pricingSync.lastError ? React.createElement('div', { className: 'uh-pricing-error', role: 'alert' }, tr('价格同步失败：', 'Price sync failed: ') + pricingSync.lastError) : null,
         pricingHostMismatch ? React.createElement('div', { className: 'uh-pricing-error', role: 'status' }, tr('宿主插件 v', 'Host plugin v') + pricingHostVersion + tr(' 与当前页面 v', ' and this page v') + clientPluginVersion + tr(' 不一致：DSH 只在启动时加载插件，请重启 DSH 让新版本生效（本面板正按旧宿主的数据降级显示）', ' differ: DSH imports the plugin only at startup, so restart DSH for the new version (this panel is showing the older host payload)')) : null,
         pricingModelsMissing ? React.createElement('div', { className: 'uh-pricing-error', role: 'status' }, tr('宿主未提供模型清单（插件版本较旧）：无法列出账本模型；请重启 DSH 后重新打开本面板', 'The host sent no model list (older plugin): the ledger models cannot be listed; restart DSH and reopen this panel')) : null,
         React.createElement('div', { className: 'uh-pricing-table-note' },

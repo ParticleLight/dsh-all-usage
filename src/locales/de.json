@@ -122,7 +122,6 @@
   "Display model": "Angezeigtes Modell",
   "Effective after a mapping is set": "Wirksam, sobald eine Zuordnung gesetzt ist",
   "Effective from (UTC, empty = all history)": "Gültig ab (UTC, leer = gesamter Verlauf)",
-  "Enable 6-hour automatic sync": "Automatische Synchronisierung alle 6 Stunden aktivieren",
   "Enable time-of-day pricing": "Zeitabhängige Tarife aktivieren",
   "End date": "Enddatum",
   "End date must be on or after the start date": "Das Enddatum darf nicht vor dem Startdatum liegen",
@@ -168,8 +167,6 @@
   "Last 7 Days": "Letzte 7 Tage",
   "Last 90 Days": "Letzte 90 Tage",
   "Last 90 days": "Letzte 90 Tage",
-  "Last success: ": "Letzter Erfolg: ",
-  "Last sync failed: ": "Letzte Synchronisierung fehlgeschlagen: ",
   "Latest v": "Neueste Version v",
   "Ledger recovery": "Ledger-Wiederherstellung",
   "Ledger reuse": "Ledger-Wiederverwendung",
@@ -223,7 +220,6 @@
   "No workspaces yet": "Noch keine Arbeitsbereiche",
   "Not a ledger route": "Keine Ledger-Route",
   "Not configured": "Nicht konfiguriert",
-  "Not synced yet": "Noch nicht synchronisiert",
   "OFF": "Off",
   "Off-peak": "Off-Peak",
   "Off-peak (no rule match) uses the row base rates, peak uses the rule rates. Weekdays and times are UTC.": "Off-Peak (keine Regelübereinstimmung) verwendet die Basisraten der Zeile, Peak die Raten der Regel. Wochentage und Zeiten sind UTC.",
@@ -437,5 +433,12 @@
   "Exchange rate unavailable; showing original currency.": "Wechselkurs nicht verfügbar; Anzeige in der ursprünglichen Währung.",
   "Using a cached reference exchange rate.": "Ein zwischengespeicherter Referenzwechselkurs wird verwendet.",
   "Reference rate: 1 USD = {rate} CNY · {date}": "Referenzkurs: 1 USD = {rate} CNY · {date}",
-  "ECB reference rates via Frankfurter": "EZB-Referenzkurse über Frankfurter"
+  "ECB reference rates via Frankfurter": "EZB-Referenzkurse über Frankfurter",
+  "Enable 6-hour price and exchange-rate sync": "Preise und Wechselkurse alle 6 Stunden synchronisieren",
+  "Sync exchange rate": "Wechselkurs synchronisieren",
+  "Syncing exchange rate…": "Wechselkurs wird synchronisiert…",
+  "Exchange-rate endpoint is not loaded; restart DSH and try again.": "Der Wechselkurs-Endpunkt ist nicht geladen. Starten Sie DSH neu und versuchen Sie es erneut.",
+  "Last price sync: ": "Letzte Preissynchronisierung: ",
+  "Prices not synced yet": "Preise noch nicht synchronisiert",
+  "Price sync failed: ": "Preissynchronisierung fehlgeschlagen: "
 }

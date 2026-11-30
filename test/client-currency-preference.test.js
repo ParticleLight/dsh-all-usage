@@ -231,7 +231,7 @@ assert.ok(fxEffectFrom >= 0 && fxEffectTo > fxEffectFrom, 'real UsagePage exchan
 const fxEffectSource = source.slice(fxEffectFrom, fxEffectTo)
 
 function fxEffectHarness({ costCurrency = 'USD', needsRate = false, requestToken = 'capability-token', fetchImpl } = {}) {
-  const calls = [], updates = [], intervals = [], effects = []
+  const calls = [], updates = [], syncingUpdates = [], intervals = [], effects = []
   const refreshExchangeRateRef = { current: () => {} }
   const fetchValue = fetchImpl || (() => Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'ok', rate: '7.2' }) }))
   const context = {
@@ -244,6 +244,7 @@ function fxEffectHarness({ costCurrency = 'USD', needsRate = false, requestToken
     balanceMoneyDisplay: () => ({ needsRate }),
     refreshExchangeRateRef,
     setExchangeRate(value) { updates.push(value) },
+    setExchangeRateSyncing(value) { syncingUpdates.push(value) },
     fetch(url, options) { calls.push({ url, options }); return fetchValue(url, options) },
     timer: {
       interval(callback, ms) {
@@ -258,7 +259,7 @@ function fxEffectHarness({ costCurrency = 'USD', needsRate = false, requestToken
   const capture = 'globalThis.fxCapture = { needsExchangeRate, exchangeRateToken, refreshExchangeRateRef, effect: globalThis.__fxEffects[0] }'
   vm.runInNewContext(exchangeRateSource + String.fromCharCode(10) + fxEffectSource + String.fromCharCode(10) + capture, context)
   return {
-    ...context.fxCapture, calls, updates, intervals, refreshExchangeRateRef,
+    ...context.fxCapture, calls, updates, syncingUpdates, intervals, refreshExchangeRateRef,
     runEffect() { return context.fxCapture.effect.effect() },
   }
 }
@@ -270,12 +271,19 @@ function deferred() {
 }
 async function flushPromises() { for (let index = 0; index < 6; index += 1) await Promise.resolve() }
 
-test('USD with native balance does not fetch an exchange rate', () => {
+test('USD with native balance skips automatic FX polling but keeps a forced manual refresh', async () => {
   const h = fxEffectHarness({ costCurrency: 'USD', needsRate: false, requestToken: 'available-token' })
+  const cleanup = h.runEffect()
+  await flushPromises()
   assert.equal(h.needsExchangeRate, false)
-  assert.equal(h.runEffect(), undefined)
-  assert.deepEqual(h.calls, [])
-  assert.deepEqual(h.intervals, [])
+  assert.deepEqual(h.calls, [], 'no FX GET without a conversion need')
+  assert.deepEqual(h.intervals, [], 'no background timer without a conversion need')
+  assert.equal(typeof h.refreshExchangeRateRef.current, 'function', 'manual refresh remains wired with a capability token')
+  await h.refreshExchangeRateRef.current(true)
+  assert.equal(h.calls.length, 1)
+  assert.equal(h.calls[0].url, '/api/all-usage/exchange-rate?force=1')
+  assert.deepEqual(h.syncingUpdates, [false, true, false])
+  cleanup()
 })
 
 test('a required exchange rate with an empty token does not fetch or start polling', () => {
@@ -302,12 +310,23 @@ test('CNY preference makes a real GET with the request capability header', async
   cleanup()
 })
 
-test('manual force refresh and the 300000ms timer use real GET requests', async () => {
+test('the FX endpoint 404 maps to a distinct host-not-loaded state', async () => {
+  const h = fxEffectHarness({
+    costCurrency: 'CNY', requestToken: 'cap-404',
+    fetchImpl: () => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ messageCode: 'not-found' }) }),
+  })
+  const cleanup = h.runEffect()
+  await flushPromises()
+  assert.equal(JSON.stringify(h.updates), JSON.stringify([{ status: 'error', messageCode: 'exchange-rate-host-unavailable' }]))
+  cleanup()
+})
+
+test('manual force refresh and the 300000ms timer use real GET requests and settle pending state', async () => {
   const h = fxEffectHarness({ costCurrency: 'CNY', requestToken: 'cap-poll' })
   const cleanup = h.runEffect()
-  h.refreshExchangeRateRef.current(true)
+  const manual = h.refreshExchangeRateRef.current(true)
   h.intervals[0].callback()
-  await flushPromises()
+  await Promise.all([manual, flushPromises()])
   assert.deepEqual(h.calls.map((call) => call.url), [
     '/api/all-usage/exchange-rate',
     '/api/all-usage/exchange-rate?force=1',
@@ -315,6 +334,7 @@ test('manual force refresh and the 300000ms timer use real GET requests', async 
   ])
   assert.ok(h.calls.every((call) => call.options.headers['x-all-usage-request-token'] === 'cap-poll'))
   assert.equal(h.intervals[0].ms, 300000)
+  assert.equal(h.syncingUpdates.at(-1), false)
   cleanup()
   assert.equal(h.intervals[0].disposeCount, 1)
 })

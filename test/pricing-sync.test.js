@@ -24,8 +24,8 @@ function deferred() {
   const promise = new Promise(done => { resolve = done })
   return { promise, resolve }
 }
-function fixture({ raw = {}, stored = raw, waitForLoad = null, waitForFetch = null, outcome = 'failure', storage = true } = {}) {
-  const clock = { now: NOW }, timers = new Map(), writes = [], errors = []
+function fixture({ raw = {}, stored = raw, waitForLoad = null, waitForFetch = null, outcome = 'failure', exchangeRateOutcome = 'success', storage = true } = {}) {
+  const clock = { now: NOW }, timers = new Map(), writes = [], errors = [], exchangeRateCalls = []
   let nextId = 0, fetches = 0, closed = 0
   const setTimeout = (callback, delay) => {
     const timer = { id: ++nextId, callback, delay, unrefed: false, unref() { this.unrefed = true } }
@@ -57,7 +57,16 @@ function fixture({ raw = {}, stored = raw, waitForLoad = null, waitForFetch = nu
     services: storage ? { storage: { backend: { get: () => ({ kv: { open: async () => unit } }) } } } : {},
     aggregation: { coerceIdentity: value => value, resolveCurrentPricing: identity => pricing.resolvePricing(identity, state.pricingState) },
     ledger: { async drainLedgerWrites() {} },
-    exchangeRate: { dispose() {} },
+    exchangeRate: {
+      async fetchExchangeRate(force) {
+        exchangeRateCalls.push(force)
+        if (exchangeRateOutcome === 'throw') throw new Error('fixture-exchange-rate-failure')
+        return exchangeRateOutcome === 'error'
+          ? { status: 'error', messageCode: 'exchange-rate-fetch-failed' }
+          : { status: 'ok', base: 'USD', quote: 'CNY', rate: '7.25', date: '2026-11-29' }
+      },
+      dispose() {},
+    },
   }
   const context = vm.createContext({
     ...pricing, ...usageCore, Map, Set, Promise, Date: ClockDate, setTimeout, clearTimeout,
@@ -76,7 +85,7 @@ function fixture({ raw = {}, stored = raw, waitForLoad = null, waitForFetch = nu
   const dispose = vm.runInContext('(async (state, host) => {' + disposeBody + '\n})', context)
   const flush = async () => { await new Promise(resolve => setImmediate(resolve)); await state.pricingWriteChain }
   return {
-    state, host, clock, timers, writes, errors, flush,
+    state, host, clock, timers, writes, errors, exchangeRateCalls, flush,
     get fetches() { return fetches }, get closed() { return closed },
     start() { start(state, host); return state.pricingReady },
     dispose() { return dispose(state, host) },
@@ -102,6 +111,19 @@ test('unconfigured pricing starts one immediate unrefed sync after load', async 
   assert.equal(f.fetches, 0)
   f.host.pricing.schedulePricingSync()
   assert.equal(f.timers.size, 1)
+  assert.deepEqual(f.exchangeRateCalls, [], 'auto-sync waits for its scheduled tick')
+  await f.dispose()
+})
+
+test('the scheduled six-hour cycle refreshes both catalog and exchange rate', async () => {
+  const f = fixture({ outcome: 'success' })
+  await f.start()
+  assert.equal(f.state.pricingState.sync.intervalMs, INTERVAL)
+  assert.equal(f.state.pricingSyncTimer.delay, 0)
+  assert.equal(await f.fire(), 0)
+  assert.equal(f.fetches, 1)
+  assert.deepEqual(f.exchangeRateCalls, [true])
+  assert.equal(f.state.pricingSyncTimer.delay, INTERVAL)
   await f.dispose()
 })
 
@@ -164,6 +186,24 @@ test('successful first sync schedules the next full interval', async () => {
   assert.equal(f.state.pricingState.sync.lastSuccessAt, f.clock.now)
   assert.equal(f.state.pricingSyncTimer.delay, INTERVAL)
   assert.equal(f.writes.length, 1)
+  assert.deepEqual(f.exchangeRateCalls, [true])
+  await f.dispose()
+})
+
+test('FX rejection is attached without changing a successful pricing receipt', async () => {
+  const f = fixture({ outcome: 'success', exchangeRateOutcome: 'throw' })
+  const receipt = await f.host.pricing.syncPricing(true)
+  assert.equal(receipt.ok, true)
+  assert.equal(receipt.persisted, true)
+  assert.deepEqual(JSON.parse(JSON.stringify(receipt.exchangeRate)), { status: 'error', messageCode: 'exchange-rate-fetch-failed' })
+  assert.deepEqual(f.exchangeRateCalls, [true])
+  await f.dispose()
+})
+
+test('pricing rejection remains a rejection while the parallel FX request settles', async () => {
+  const f = fixture({ outcome: 'throw', exchangeRateOutcome: 'throw' })
+  await assert.rejects(f.host.pricing.syncPricing(true), /fixture-catalog-failure/)
+  assert.deepEqual(f.exchangeRateCalls, [true])
   await f.dispose()
 })
 
@@ -186,8 +226,11 @@ test('turning auto sync off clears its timer and keeps manual sync available', a
   assert.equal(f.state.pricingSyncTimer, null)
   assert.equal(f.timers.size, 0)
   assert.equal(f.fetches, 0)
-  await f.host.pricing.syncPricing(true)
+  assert.deepEqual(f.exchangeRateCalls, [])
+  const manualReceipt = await f.host.pricing.syncPricing(true)
   assert.equal(f.fetches, 1)
+  assert.deepEqual(f.exchangeRateCalls, [true], 'manual sync still forces the reference-rate refresh')
+  assert.equal(manualReceipt.exchangeRate.rate, '7.25')
   assert.equal(f.state.pricingSyncTimer, null)
   assert.equal(f.timers.size, 0)
   await f.dispose()
