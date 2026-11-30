@@ -236,7 +236,7 @@ The command loads the real plugin Host, calls its compatible APIs, checks the do
 - Cost follows the cc-switch four-bucket formula: input, output, cache-read, and cache-write tokens are priced independently, summed, then multiplied by the final multiplier; when input context is strictly greater than a context-tier threshold, all four rates switch for the whole request instead of progressive band splitting, and DSH reasoning is not added to output a second time
 - Time-of-day pricing matches UTC weekdays against half-open windows: a matching request uses the rule's peak rates, anything else uses the row base rates (off-peak = base); usage before a plan's effective instant has no verifiable band and fails closed as unpriced instead of inheriting today's rates, and one plan is shared by every row priced from the same entry (for DeepSeek the built-in plan carries the official State Council holiday list, refreshed with plugin releases); with the holiday switch on, a statutory holiday never matches a peak window and the cost snapshot records pricingHoliday, so records show "Holiday off-peak" instead of a plain off-peak band. The built-in DeepSeek table already ships the 2026 arrangement (refreshed with plugin releases), so first-party or mapped DeepSeek rows price holidays as off-peak with no configuration; reseller routes stay static until they are mapped to the official entry
 - Legacy ledger costs carrying `tiered` are migrated to `unsupported` (`tiered-pricing-not-modeled`) on load instead of remaining falsely marked as current flat priced estimates; token statistics are unchanged.
-- Pricing sync is off by default; when models.dev is unavailable the last good catalog remains in use, and unmatched models never receive a guessed default price; the Cost Settings price boxes are the manual-price entry point (shared by every row priced from the same official model), each row expands into context bands and UTC peak rules (including optional all-day off-peak pricing on Chinese statutory holidays), and the built-in DeepSeek table can be copied for customisation or restored; dashboard range and detail-view preferences are stored in browser storage, while the 6-hour sync toggle is immediately saved through the protected pricing API
+- Prices and exchange rates sync immediately on first use and every 6 hours thereafter by default; a saved choice to turn sync off is preserved, and one “Sync now” button updates both; when models.dev is unavailable the last good catalog remains in use, and unmatched models never receive a guessed default price; the Cost Settings price boxes are the manual-price entry point (shared by every row priced from the same official model), each row expands into context bands and UTC peak rules (including optional all-day off-peak pricing on Chinese statutory holidays), and the built-in DeepSeek table can be copied for customisation or restored; dashboard range and detail-view preferences are stored in browser storage, while the 6-hour sync toggle is immediately saved through the protected pricing API
 - Mapping semantics: a mapping with `identityKey` applies only to that exact route identity; a mapping without an identity key is the model-wide fallback. Legacy `usageIdentityKey` values are normalized when loaded.
 - The holiday calendar is fetched only when the user clicks "Load from public calendar": the request goes to `cdn.jsdelivr.net` (falling back to `raw.githubusercontent.com`), carries nothing but the year, and **never includes usage, session, or credential data**; the returned dates stay inert until saved, and saving freezes them together with their source note into that model's peak plan (the source is excluded from the policy hash)
 - Balance data comes from DeepSeek’s official `/user/balance` endpoint; the card shows guidance when no API key is configured
@@ -297,15 +297,15 @@ npm run check:pack
 
 ## Status and Updates
 
-The latest published release is `v1.2.4` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.4) | npm: `npm i dsh-all-usage@1.2.4`). See [CHANGELOG.md](CHANGELOG.md) for the complete development and release history.
+The latest published release is `v1.2.5` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.5) | npm: `npm i dsh-all-usage@1.2.5`). See [CHANGELOG.md](CHANGELOG.md) for the complete development and release history.
 
-### Latest published: v1.2.4
+### Latest published: v1.2.5
 
-- **Eight interface languages**: the panel follows the language DSH ships, on first open and after you choose.
-- **A This Month range**: from the first of the month through today.
-- **Dates follow this machine's time zone**: the calendar no longer changes with the interface language, and dates name their UTC offset.
-- **Old records can be archived**: the CLI or the Maintenance panel folds older sessions into monthly gzip files; totals and filters stay the same, and nothing is archived by default.
-- **Three fixes**: today's heatmap cell wears a green ring, two DSH processes sharing one data folder no longer lose history, and a host language the panel does not ship falls back to English.
+- **Three display locations and eight interface languages**: choose the bottom sidebar, left sidebar, or both; your choice is remembered.
+- **CNY/USD display**: DeepSeek balance appears in CNY in Chinese and USD in the other seven languages; estimated cost can use CNY or USD, while model rates and ledger costs remain in USD. Conversion affects display only.
+- **One sync for prices and exchange rates**: enabled by default, immediately on first use and every 6 hours thereafter; “Sync now” updates both, and a saved off setting is preserved.
+- **More reliable cost and history updates**: temporary scan failures can be retried, price-rule edits retain effective dates, and pending or failed historical cost updates are visible.
+- **Compatibility and display improvements**: supports DSH 0.2.2-rc.5, aligns data colors across light and dark themes, and matches icons to their labels.
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete version history.
 
