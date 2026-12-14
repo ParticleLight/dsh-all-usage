@@ -4,11 +4,11 @@
 
 ### 新功能
 
-- **会话面板可查看当前会话的用量** —— Token 分布不再使用展开开关，悬浮或键盘聚焦色段即可查看分类用量与占比；模型前显示品牌图标，默认展示用量最高的 3 个，其余模型可展开查看。面板顶部同时展示总处理 Token 与缓存命中率。
+- **会话面板可查看当前会话的用量** —— Token 分布不再使用展开开关，悬浮或键盘聚焦色段即可查看分类用量与占比；模型前显示品牌图标，默认展示用量最高的 3 个，其余模型可展开查看。面板顶部同时展示总处理 Token 与缓存命中率；分布彩条只在两侧外缘圆角，内部色段保持平直。
 
 ### Features
 
-- **Session usage in the session panel** — Hover or focus a token-bar segment for its count and share instead of expanding the breakdown. Model rows show brand icons, display the top three by usage by default, and offer an expand control for the rest. The panel header also shows total processed tokens and the cache hit rate.
+- **Session usage in the session panel** — Hover or focus a token-bar segment for its count and share instead of expanding the breakdown. Model rows show brand icons, display the top three by usage by default, and offer an expand control for the rest. The panel header also shows total processed tokens and the cache hit rate; only the two outer ends of the distribution bar are rounded, while internal segment edges stay square.
 
 ## v1.2.6（2026-11-30）
 

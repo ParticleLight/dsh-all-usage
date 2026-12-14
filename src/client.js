@@ -3586,7 +3586,11 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-session-rate { display:inline-flex; align-items:baseline; gap:6px; flex:none; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; white-space:nowrap; }
 .uh-session-rate strong { color:var(--uh-series-cache-read); font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; }
 .uh-session-bar { display:flex; align-items:center; gap:2px; height:20px; }
-.uh-session-segment { position:relative; appearance:none; flex:0 1 0; min-width:4px; height:20px; padding:6px 0; border:0; border-radius:5px; box-sizing:border-box; background-clip:content-box; cursor:default; }
+.uh-session-segment { position:relative; appearance:none; flex:0 1 0; min-width:4px; height:20px; padding:0; border:0; border-radius:0; box-sizing:border-box; background:transparent; cursor:default; }
+.uh-session-segment::before { content:''; position:absolute; top:6px; bottom:6px; left:0; right:0; border-radius:0; background:var(--session-tone); }
+.uh-session-segment:first-child::before { border-radius:999px 0 0 999px; }
+.uh-session-segment:last-child::before { border-radius:0 999px 999px 0; }
+.uh-session-segment:only-child::before { border-radius:999px; }
 .uh-session-segment::after { content:''; position:absolute; inset:-6px; }
 .uh-session-segment:hover, .uh-session-segment[data-active="true"] { filter:brightness(1.14); }
 .uh-session-segment:focus-visible, .uh-session-fold:focus-visible, .uh-session-retry:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, currentColor)); outline-offset:2px; }
@@ -6731,7 +6735,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
                 'data-token': part.key, 'data-active': active ? 'true' : undefined,
                 'aria-label': trendSeriesLabel(part.key, language) + ' ' + tokenDisplay(part.value, language) + ' ' + percent,
                 'aria-describedby': active ? tooltipId : undefined,
-                style: { flexGrow: part.value, backgroundColor: TREND_COLORS[part.key] },
+                style: { flexGrow: part.value, '--session-tone': TREND_COLORS[part.key] },
                 onPointerEnter: event => show(part.key, event.currentTarget),
                 onFocus: event => show(part.key, event.currentTarget),
                 onClick: event => show(part.key, event.currentTarget),

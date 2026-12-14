@@ -261,7 +261,8 @@ test('hover and focus reveal only the active token category; leaving hides it an
   assert.match(textOf(ready), /Token 分布/)
   assert.match(textOf(hasClass(ready, 'uh-session-summary')[0]), /5\.0k Token/)
   assert.match(textOf(hasClass(ready, 'uh-session-summary')[0]), /缓存命中率 71\.4%/)
-  assert.equal(segments[0].props.style.backgroundColor, 'input-color')
+  assert.equal(segments[0].props.style['--session-tone'], 'input-color')
+  assert.equal(segments[0].props.style.backgroundColor, undefined)
 
   segments[1].props.onPointerEnter({ currentTarget: segments[1], pointerType: 'mouse' })
   const readTip = h.runtime.rerender()
@@ -412,7 +413,11 @@ test('session polling encodes the id, ignores stale or mismatched replies, and c
 })
 
 test('session styles use host tokens and a pointer-transparent fixed tooltip', () => {
-  assert.match(source, /\.uh-session-segment \{[^\n]*background-clip:content-box/)
+  assert.match(source, /\.uh-session-segment \{[^\n]*border-radius:0;[^\n]*background:transparent/)
+  assert.match(source, /\.uh-session-segment::before \{[^\n]*border-radius:0;[^\n]*background:var\(--session-tone\)/)
+  assert.match(source, /\.uh-session-segment:first-child::before \{ border-radius:999px 0 0 999px; \}/)
+  assert.match(source, /\.uh-session-segment:last-child::before \{ border-radius:0 999px 999px 0; \}/)
+  assert.match(source, /\.uh-session-segment:only-child::before \{ border-radius:999px; \}/)
   assert.match(source, /\.uh-session-summary \{[^\n]*display:flex[^\n]*justify-content:space-between/)
   assert.match(source, /\.uh-session-rate strong \{[^\n]*color:var\(--uh-series-cache-read\)/)
   assert.match(source, /\.uh-session-tip \{[^\n]*position:fixed[^\n]*pointer-events:none/)
