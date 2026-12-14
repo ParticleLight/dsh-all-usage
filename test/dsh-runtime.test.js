@@ -42,6 +42,9 @@ const RUNTIME_PROFILES = {
   // 0.2.2-rc.2 keeps that Cordis line and the abstract settings seam.
   '0.2.2-rc.2': { cordis: '4.1.0', loader: '1.1.0', timer: '1.2.0', settings: null, ledgerLayout: 'per-record' },
   '0.2.2-rc.5': { cordis: '4.1.0', loader: '1.1.0', timer: '1.2.0', settings: null, ledgerLayout: 'per-record' },
+  // 0.3.0-rc.2 splits Session into library/store/data provider plugins and
+  // moves session queries onto the projection registry.
+  '0.3.0-rc.2': { cordis: '4.2.0', loader: '1.2.0', timer: '1.3.0', settings: null, ledgerLayout: 'per-record', splitSessionServices: true },
 }
 // DSH 0.1.5 replaced the whole-unit JSON store with a per-record one: a legacy
 // runtime keeps one document per shard table (<storages>/all_usage_ledger_NN.json,
@@ -99,9 +102,15 @@ async function locateRuntime(version) {
     webServer: ['@deepseek-ai/dsh-host-webserver', version],
   }
   if (profile.settings !== null && profile.settings !== undefined) required.settings = [profile.settings.package, version]
+  if (profile.splitSessionServices) {
+    required.sessionStore = ['@deepseek-ai/dsh-session-store', version]
+    required.sessionDataPersisted = ['@deepseek-ai/dsh-session-data-persisted', version]
+    required.sessionProjection = ['@deepseek-ai/dsh-session-projection', version]
+    required.clientConnection = ['@deepseek-ai/dsh-client-connection', version]
+  }
   const entries = Object.fromEntries(await Promise.all(Object.entries(required).map(async ([key, [name, packageVersion]]) => [key, await findPackage(name, packageVersion)])))
   const missing = Object.entries(entries).filter(([, value]) => value === null).map(([key]) => key)
-  const resolved = { version, entries, settings: profile.settings ?? null }
+  const resolved = { version, entries, settings: profile.settings ?? null, splitSessionServices: profile.splitSessionServices === true }
   return missing.length === 0 ? resolved : { ...resolved, missing }
 }
 
@@ -206,6 +215,7 @@ async function runRuntimeSmoke(runtime) {
   const scratch = await mkdtemp(join(tmpdir(), 'dsh-all-usage-runtime-' + runtime.version.replaceAll('.', '-') + '-'))
   const allUsageName = pathToFileURL(join(REPO_ROOT, 'lib', 'index.js')).href
   let allUsageId
+  let sessionData
   try {
     await root.plugin(modules.loader.default || modules.loader)
     allUsageId = await root.loader.create({ id: 'all-usage', name: allUsageName })
@@ -213,7 +223,8 @@ async function runRuntimeSmoke(runtime) {
     // all-usage is created before its required services; load the real services
     // on the ancestor Context, matching the DSH Web profile's service topology.
     await root.plugin(modules.timer.default || modules.timer)
-    await root.plugin(modules.session.SessionStore)
+    if (runtime.splitSessionServices) await root.plugin(modules.sessionStore.default || modules.sessionStore)
+    else await root.plugin(modules.session.SessionStore)
     await root.plugin(modules.storage.default || modules.storage)
     await root.plugin(modules.storageJson, { root: join(scratch, 'storages') })
     await root.plugin(modules.storageDomain, { backend: 'json' })
@@ -227,11 +238,26 @@ async function runRuntimeSmoke(runtime) {
       compression: 'none',
       packChunks: false,
     })
+    if (runtime.splitSessionServices) {
+      await root.plugin(modules.sessionDataPersisted.default || modules.sessionDataPersisted)
+      await root.plugin(modules.sessionProjection.default || modules.sessionProjection)
+    }
     await root.plugin(modules.workspace.default || modules.workspace)
     const workspace = await root.get('workspaceRegistry').create(scratch, 'Runtime Smoke')
     await root.plugin(modules.sessionQuery.default || modules.sessionQuery)
     await root.plugin(modules.webServer.default || modules.webServer, { host: '127.0.0.1', port: 0 })
+    if (runtime.splitSessionServices) {
+      // rc.2 WebServer defaults every plugin route to authenticated access.
+      // Use the real Connection host/source fence and a test-only credential
+      // provider that admits an in-process owner Peer, not an anonymous bypass.
+      await root.plugin(modules.clientConnection.default || modules.clientConnection, { trustedHosts: [] })
+    }
     await root.loader.await()
+    if (runtime.splitSessionServices) {
+      const connection = root.get('connection')
+      const testPeer = connection.createPeer({ principal: { kind: 'owner' } })
+      connection.authentication.register({ authenticate: () => testPeer })
+    }
 
     const webServer = root.get('webServer')
     assert.equal(root.get('timer').constructor.name, 'TimerService')
@@ -282,7 +308,18 @@ async function runRuntimeSmoke(runtime) {
     assert.equal(runtimeStatus.body.sync.persistenceSnapshotsAvailable, true)
 
     const sessions = root.get('sessions')
-    const session = sessions.create('runtime-smoke-session', { meta: { cwd: workspace.path } })
+    let session
+    if (runtime.splitSessionServices) {
+      // 0.3.0-rc.2 constructs Session objects from writable SessionData. Follow
+      // the documented prepare → persist prefix → enter → announce lifecycle.
+      sessionData = await root.get('sessionData').create('runtime-smoke-session', { cwd: workspace.path })
+      session = sessions.prepare(sessionData, { mode: 'create' })
+      await sessionData.flush()
+      sessions.enter(session)
+      sessions.announce(session)
+    } else {
+      session = sessions.create('runtime-smoke-session', { meta: { cwd: workspace.path } })
+    }
     await root.loader.await()
     await workspace.attachSession(session.id)
     assert.equal(workspace.sessionIds.includes(session.id), true)
@@ -350,6 +387,7 @@ async function runRuntimeSmoke(runtime) {
     }
     try { await root.loader.await() } catch (error) { /* preserve the primary assertion */ }
     await root.fiber.dispose()
+    if (sessionData !== undefined) await sessionData.close().catch(() => {})
     await rm(scratch, { recursive: true, force: true })
   }
 }
@@ -369,6 +407,7 @@ test('each runtime profile declares its ledger layout', () => {
   assert.equal(ledgerLayoutOf('0.2.2-alpha.3'), PER_RECORD_LAYOUT)
   assert.equal(ledgerLayoutOf('0.2.2-rc.1'), PER_RECORD_LAYOUT)
   assert.equal(ledgerLayoutOf('0.2.2-rc.2'), PER_RECORD_LAYOUT)
+  assert.equal(ledgerLayoutOf('0.3.0-rc.2'), PER_RECORD_LAYOUT)
   // A version outside the profile table follows the current layout.
   assert.equal(ledgerLayoutOf('9.9.9-rc.1'), PER_RECORD_LAYOUT)
 })
