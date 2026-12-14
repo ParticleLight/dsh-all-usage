@@ -14,6 +14,7 @@ const seatSource = between('    const DISPLAY_LOCATION_KEY =', '    function use
   between('    exports.inject =', '    return module.exports;')
 const FOOTER = 'sidebar.footer.action', ROW = 'sidebar.panellist', MAIN = 'main'
 const SLOT_NAMES = [FOOTER, ROW, MAIN]
+const SESSION = 'conversation.session.panel.section'
 const EXPECTED = { footer: [FOOTER], panel: [MAIN, ROW], both: [FOOTER, MAIN, ROW] }
 
 // Model only the host boundary: declarations activate inject callbacks, collapse
@@ -21,7 +22,7 @@ const EXPECTED = { footer: [FOOTER], panel: [MAIN, ROW], both: [FOOTER, MAIN, RO
 // production installer, preference store and apply/effect wiring all run in vm.
 function createSlots(declared = SLOT_NAMES) {
   const declarations = new Set(declared), entries = new Map(), events = []
-  const injections = new Map(SLOT_NAMES.map(name => [name, new Set()]))
+  const injections = new Map([...SLOT_NAMES, SESSION].map(name => [name, new Set()]))
   const slots = {
     events,
     entry: name => entries.get(name),
@@ -86,10 +87,11 @@ function harness({ location = 'footer', declared = SLOT_NAMES } = {}) {
   function UsageSidebarEntry() {}
   function UsagePanelHost() {}
   function UsagePanelIcon() {}
+  function SessionUsage() {}
   const context = {
     window: { localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) } },
     React: { createElement: (type, props) => ({ type, props }) },
-    UsageSidebarEntry, UsagePanelHost, UsagePanelIcon,
+    UsageSidebarEntry, UsagePanelHost, UsagePanelIcon, SessionUsage,
     currentLanguage: () => language,
     pick: (current, zh, en) => current === 'zh' ? zh : en,
     subscribeLanguage: callback => { languageListeners.add(callback); return () => languageListeners.delete(callback) },
@@ -117,6 +119,32 @@ function harness({ location = 'footer', declared = SLOT_NAMES } = {}) {
 function assertSeats(h, location) {
   assert.deepEqual(h.slots.names(), [...EXPECTED[location]].sort())
 }
+
+test('the optional session section follows its declaration independently of dashboard location', t => {
+  const h = harness()
+  t.after(h.unmount)
+  h.mount()
+  assertSeats(h, 'footer')
+  h.slots.declare(SESSION)
+  const section = h.slots.entry(SESSION)
+  assert.equal(section.label, 'Session usage')
+  assert.equal(section.component({}), null)
+  for (const sessionId of ['first', 'second']) {
+    const view = section.component({ sessionId })
+    assert.equal(view.type.name, 'SessionUsage')
+    assert.equal(view.props.sid, sessionId)
+    assert.equal(view.props.key, sessionId)
+    assert.equal(view.props.timer, h.timer)
+  }
+  h.choose('panel')
+  assert.equal(h.slots.entry(SESSION), section)
+  h.slots.declare(SESSION, false)
+  assertSeats(h, 'panel')
+  h.slots.declare(SESSION)
+  h.unmount()
+  assert.deepEqual(h.slots.names(), [])
+  assert.equal(h.slots.listenerCount(), 0)
+})
 
 test('entry seats follow the list/keyed contracts and forward host props through one effect', t => {
   const h = harness({ location: 'both' })
@@ -248,7 +276,7 @@ test('effect unload releases live seats, declaration waits and shared subscripti
   const h = harness({ location: 'both' })
   h.mount()
   const staleLocation = [...h.api.listeners], staleLanguage = [...h.languageListeners]
-  assert.equal(h.slots.listenerCount(), 3)
+  assert.equal(h.slots.listenerCount(), 4)
   assert.equal(staleLocation.length, 1)
   assert.equal(staleLanguage.length, 1)
   h.unmount()
@@ -270,7 +298,7 @@ test('unloading before declarations arrive cancels pending waits and a fresh eff
   const h = harness({ location: 'both', declared: [] })
   t.after(h.unmount)
   h.mount()
-  assert.equal(h.slots.listenerCount(), 3)
+  assert.equal(h.slots.listenerCount(), 4)
   h.unmount()
   for (const name of SLOT_NAMES) h.slots.declare(name)
   assert.deepEqual(h.slots.names(), [])
@@ -278,7 +306,7 @@ test('unloading before declarations arrive cancels pending waits and a fresh eff
   assert.equal(h.languageListeners.size, 0)
   h.mount()
   assertSeats(h, 'both')
-  assert.equal(h.slots.listenerCount(), 3)
+  assert.equal(h.slots.listenerCount(), 4)
   assert.equal(h.api.listeners.size, 1)
   assert.equal(h.languageListeners.size, 1)
 })

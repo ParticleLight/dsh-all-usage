@@ -438,5 +438,13 @@
   "Exchange-rate endpoint is not loaded; restart DSH and try again.": "Интерфейс курсов валют не загружен. Перезапустите DSH и повторите попытку.",
   "Last price sync: ": "Последняя синхронизация цен: ",
   "Prices not synced yet": "Цены ещё не синхронизированы",
-  "Price sync failed: ": "Синхронизация цен не удалась: "
+  "Price sync failed: ": "Синхронизация цен не удалась: ",
+  "Session usage": "Использование сеанса",
+  "Token distribution": "Распределение Token",
+  "Models": "Модели",
+  "Loading session usage…": "Загрузка использования сеанса…",
+  "Unable to load session usage.": "Не удалось загрузить использование сеанса.",
+  "No token usage in this session yet": "В этом сеансе ещё нет использования Token",
+  "{percent} of session tokens": "{percent} от общего числа Token сеанса",
+  "Show {count} more": "Показать ещё {count}"
 }

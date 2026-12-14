@@ -438,5 +438,13 @@
   "Exchange-rate endpoint is not loaded; restart DSH and try again.": "為替レートのエンドポイントが読み込まれていません。DSH を再起動して再試行してください。",
   "Last price sync: ": "前回の価格同期：",
   "Prices not synced yet": "価格はまだ同期されていません",
-  "Price sync failed: ": "価格の同期に失敗："
+  "Price sync failed: ": "価格の同期に失敗：",
+  "Session usage": "セッション使用量",
+  "Token distribution": "Token 分布",
+  "Models": "モデル",
+  "Loading session usage…": "セッション使用量を読み込み中…",
+  "Unable to load session usage.": "セッション使用量を読み込めませんでした。",
+  "No token usage in this session yet": "このセッションにはまだ Token 使用量がありません",
+  "{percent} of session tokens": "セッション Token の {percent}",
+  "Show {count} more": "残り {count} 件を表示"
 }

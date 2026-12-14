@@ -438,5 +438,13 @@
   "Exchange-rate endpoint is not loaded; restart DSH and try again.": "O endpoint de câmbio não foi carregado. Reinicie o DSH e tente novamente.",
   "Last price sync: ": "Última sincronização de preços: ",
   "Prices not synced yet": "Preços ainda não sincronizados",
-  "Price sync failed: ": "Falha na sincronização de preços: "
+  "Price sync failed: ": "Falha na sincronização de preços: ",
+  "Session usage": "Uso da sessão",
+  "Token distribution": "Distribuição de Tokens",
+  "Models": "Modelos",
+  "Loading session usage…": "Carregando o uso da sessão…",
+  "Unable to load session usage.": "Não foi possível carregar o uso da sessão.",
+  "No token usage in this session yet": "Ainda não há uso de Token nesta sessão",
+  "{percent} of session tokens": "{percent} dos Tokens da sessão",
+  "Show {count} more": "Mostrar mais {count}"
 }

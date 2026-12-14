@@ -3577,6 +3577,35 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-row:last-child, .uh-model-row:last-child { border-bottom:0; }
 @media (max-width:640px) { .uh-tbl-scroll { max-height:300px; border-radius:10px; } }
 @media (max-width:640px) { .uh-hm-body { min-width:720px; } .uh-donut-legend-row { grid-template-columns:36px minmax(0,1fr) 48px; gap:8px; } .uh-donut-legend-copy { grid-column:2; grid-row:1; } .uh-donut-legend-metrics { grid-column:2 / -1; grid-row:2; grid-template-columns:minmax(0,1fr) minmax(0,auto); gap:8px; } .uh-donut-percent { grid-column:3; grid-row:1; } .uh-ios-summary-hero { grid-template-columns:1fr; min-height:0; gap:18px; padding:18px; } .uh-ios-summary-total { align-items:flex-start; } .uh-ios-summary-meta { grid-template-columns:repeat(2,minmax(0,1fr)); padding:16px 0 0; border-left:0; border-top:1px solid var(--dsw-alias-border-l1); } .uh-ios-summary-meta-stat { padding:0 12px; } .uh-ios-summary-meta-stat:first-child { padding-left:0; } .uh-ios-summary-meta-stat:last-child { padding-right:0; } .uh-ios-summary-value { font-size:31px; } .uh-ios-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .uh-ios-metric:last-child { grid-column:1 / -1; } .uh-ios-metric-value { font-size:24px; } .uh-donut-layout { grid-template-columns:1fr; gap:12px; } .uh-donut-visual { width:min(100%,250px); } }
+.uh-session, .uh-session-tip { --uh-series-input:#5aa9ff; --uh-series-cache-read:#44d483; --uh-series-cache-write:#d98bff; --uh-series-output:#ff8c66; --uh-series-reasoning:#aab4c4; }
+.uh-session { display:flex; flex-direction:column; gap:12px; padding:4px 6px; color:var(--dsw-alias-label-primary); font-size:13px; line-height:1.4; }
+.uh-session-tokens, .uh-session-models-wrap { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.uh-session-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; font-weight:500; }
+.uh-session-total { flex:none; color:var(--dsw-alias-label-primary); font-weight:600; font-variant-numeric:tabular-nums; }
+.uh-session-bar { display:flex; align-items:center; gap:2px; height:20px; }
+.uh-session-segment { position:relative; appearance:none; flex:0 1 0; min-width:4px; height:20px; padding:6px 0; border:0; border-radius:5px; box-sizing:border-box; background-clip:content-box; cursor:default; }
+.uh-session-segment::after { content:''; position:absolute; inset:-6px; }
+.uh-session-segment:hover, .uh-session-segment[data-active="true"] { filter:brightness(1.14); }
+.uh-session-segment:focus-visible, .uh-session-fold:focus-visible, .uh-session-retry:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, currentColor)); outline-offset:2px; }
+.uh-session-segment:focus-visible { outline-offset:-3px; }
+.uh-session-tip { position:fixed; z-index:1400; box-sizing:border-box; min-width:172px; max-width:230px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); box-shadow:var(--dsw-elevation-prominent, 0 8px 24px rgba(0,0,0,.2)); pointer-events:none; font-size:12px; line-height:1.4; }
+.uh-session-tip-head { display:flex; align-items:center; gap:6px; margin-bottom:6px; color:var(--dsw-alias-label-secondary); font-weight:500; }
+.uh-session-tip-dot { flex:none; width:8px; height:8px; border-radius:2px; }
+.uh-session-tip-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.uh-session-tip-value { color:var(--dsw-alias-label-primary); font-size:15px; font-weight:650; line-height:1.3; font-variant-numeric:tabular-nums; }
+.uh-session-tip-share { margin-top:3px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
+.uh-session-models { display:flex; flex-direction:column; gap:1px; margin:0 -6px; }
+.uh-session-model { display:flex; align-items:center; gap:8px; min-width:0; min-height:28px; padding:0 6px; border-radius:6px; font-size:13px; line-height:20px; }
+.uh-session-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
+.uh-session-count { flex:none; color:var(--dsw-alias-label-secondary); font-size:12px; font-variant-numeric:tabular-nums; }
+.uh-session-fold, .uh-session-retry { display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:0 6px; border:0; border-radius:6px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; line-height:20px; cursor:pointer; }
+.uh-session-fold { align-self:stretch; justify-content:flex-start; margin:0 -6px; padding-left:6px; }
+.uh-session-fold:hover, .uh-session-retry:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
+.uh-session-chevron { flex:none; transition:transform .15s ease; }
+@media (prefers-reduced-motion: reduce) { .uh-session-chevron { transition:none !important; } }
+.uh-session-fold[aria-expanded="true"] .uh-session-chevron { transform:rotate(180deg); }
+.uh-session-state { align-items:flex-start; gap:8px; color:var(--dsw-alias-label-secondary); font-size:12px; }
+.uh-session-retry { color:var(--dsw-alias-label-primary); }
 @keyframes uh-cell-in { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:scale(1); } }
 @keyframes uh-card-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
 @keyframes uh-bar-grow { from { transform:scaleX(0); } to { transform:scaleX(1); } }
@@ -6484,6 +6513,230 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       )
     }
 
+    // Each mounted session owns its pending request and refresh timer. Never let
+    // a late response or a background refresh replace a different session.
+    function watchSessionUsage(sid, timer, publish, reportFailure) {
+      const controller = new AbortController()
+      const { signal } = controller
+      let pending = false
+      const refresh = async () => {
+        if (pending || signal.aborted || document.hidden) return
+        pending = true
+        try {
+          const response = await fetch('/api/all-usage/session?sid=' + encodeURIComponent(sid), {
+            signal, headers: { accept: 'application/json' },
+          })
+          if (!response.ok) {
+            if (!signal.aborted && typeof reportFailure === 'function') reportFailure()
+            return
+          }
+          const data = await response.json()
+          if (!signal.aborted && data?.sid === sid && data.totals && Array.isArray(data.perModel)) publish(data)
+          else if (!signal.aborted && typeof reportFailure === 'function') reportFailure()
+        } catch (_) {
+          if (!signal.aborted && typeof reportFailure === 'function') reportFailure()
+        } finally {
+          pending = false
+        }
+      }
+      refresh()
+      const stop = timer.interval(refresh, 15000)
+      document.addEventListener('visibilitychange', refresh)
+      return () => {
+        controller.abort()
+        stop()
+        document.removeEventListener('visibilitychange', refresh)
+      }
+    }
+
+    const SESSION_MODEL_LIMIT = 3
+    const SESSION_TOKEN_KEYS = ['input', 'cacheRead', 'cacheWrite', 'output', 'reasoning']
+    function sessionPercentText(value) { return (value >= 10 ? Math.round(value) : Math.round(value * 10) / 10) + '%' }
+    function sessionTokenBreakdown(totals) {
+      let total = 0
+      const values = {}
+      for (const key of SESSION_TOKEN_KEYS) {
+        const raw = totals && totals[key]
+        const value = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0
+        values[key] = value
+        total += value
+      }
+      if (!Number.isFinite(total)) total = 0
+      return {
+        total, values,
+        parts: SESSION_TOKEN_KEYS.filter(key => values[key] > 0).map(key => ({ key, value: values[key], share: total > 0 ? values[key] / total * 100 : 0 })),
+      }
+    }
+    function sessionModels(rows, language) {
+      const models = aggregateModelRows(rows, 'model', pick(language, '未知供应商', 'Unknown provider'), pick(language, '未知模型', 'Unknown model'))
+      return models.map(row => ({ ...row, tokens: processedTokensOf(row) }))
+        .filter(row => row.tokens > 0)
+        .sort((a, b) => b.tokens - a.tokens || a.model.localeCompare(b.model))
+    }
+
+    function SessionModels({ rows, language }) {
+      const [expanded, setExpanded] = React.useState(false)
+      const listId = React.useId()
+      const models = React.useMemo(() => sessionModels(rows, language), [rows, language])
+      const more = models.length - SESSION_MODEL_LIMIT
+      const visible = expanded ? models : models.slice(0, SESSION_MODEL_LIMIT)
+      return React.createElement(React.Fragment, null,
+        React.createElement('div', { className: 'uh-session-models', id: listId },
+          visible.map(row => React.createElement('div', { key: row.model, className: 'uh-session-model' },
+            React.createElement(MemoModelIcon, { iconKey: row.iconKey, size: 16 }),
+            React.createElement('span', { className: 'uh-session-name', title: row.model }, row.model),
+            React.createElement('span', { className: 'uh-session-count', title: fmtCount(row.tokens, language) }, fmtCompact(row.tokens)),
+          )),
+        ),
+        more > 0 ? React.createElement('button', {
+          type: 'button', className: 'uh-session-fold', 'aria-expanded': expanded, 'aria-controls': listId, onClick: () => setExpanded(value => !value),
+        }, React.createElement(LineIcon, { name: 'chevron', size: 14, className: 'uh-session-chevron' }), expanded ? pick(language, '收起', 'Collapse') : pickFormat(language, '展开其余 {count} 个', 'Show {count} more', { count: more })) : null,
+      )
+    }
+
+    function SessionTokenTooltip({ id, part, language, rect, panelRect }) {
+      const ref = React.useRef(null)
+      const [position, setPosition] = React.useState(null)
+      React.useLayoutEffect(() => {
+        if (!part || !rect) return
+        const node = ref.current
+        if (!node) return
+        const margin = 8, gap = 8, aboveGap = 12
+        const width = node.offsetWidth, height = node.offsetHeight
+        const viewportWidth = window.innerWidth, viewportHeight = window.innerHeight
+        const panel = panelRect || rect
+        const centeredLeft = rect.left + rect.width / 2 - width / 2
+        const alignedTop = rect.top + rect.height / 2 - height / 2
+        let left, top, placement
+        if (panel.left - width - gap >= margin) {
+          placement = 'left'
+          left = panel.left - width - gap
+          top = alignedTop
+        } else if (panel.right + gap + width <= viewportWidth - margin) {
+          placement = 'right'
+          left = panel.right + gap
+          top = alignedTop
+        } else if (panel.top - height - aboveGap >= margin) {
+          placement = 'top'
+          left = centeredLeft
+          top = panel.top - height - aboveGap
+        } else if (panel.bottom + gap + height <= viewportHeight - margin) {
+          placement = 'bottom'
+          left = centeredLeft
+          top = panel.bottom + gap
+        } else {
+          placement = 'inside'
+          left = centeredLeft
+          const above = rect.top - height - gap
+          top = above >= margin ? above : Math.min(rect.bottom + gap, Math.max(margin, viewportHeight - height - margin))
+        }
+        left = Math.max(margin, Math.min(left, viewportWidth - width - margin))
+        top = Math.max(margin, Math.min(top, viewportHeight - height - margin))
+        setPosition({ left, top, placement })
+      }, [part, rect, panelRect, language])
+      if (!part) return null
+      return uhFixedLayer(React.createElement('div', { ref, id, role: 'tooltip', className: 'uh-session-tip', 'data-placement': position ? position.placement : undefined, style: { left: position ? position.left : 0, top: position ? position.top : 0, visibility: position ? 'visible' : 'hidden' } },
+        React.createElement('div', { className: 'uh-session-tip-head' },
+          React.createElement('span', { className: 'uh-session-tip-dot', style: { backgroundColor: TREND_COLORS[part.key] } }),
+          React.createElement('span', { className: 'uh-session-tip-label' }, trendSeriesLabel(part.key, language)),
+        ),
+        React.createElement('div', { className: 'uh-session-tip-value' }, tokenDisplay(part.value, language)),
+        React.createElement('div', { className: 'uh-session-tip-share' }, pickFormat(language, '占本会话 Token {percent}', '{percent} of session tokens', { percent: sessionPercentText(part.share) })),
+      ))
+    }
+
+    function SessionUsage({ sid, timer }) {
+      const [language] = useUsageLanguage()
+      const [snapshot, setSnapshot] = React.useState(null)
+      const [status, setStatus] = React.useState('loading')
+      const [retryKey, setRetryKey] = React.useState(0)
+      const [activeKey, setActiveKey] = React.useState(null)
+      const [anchor, setAnchor] = React.useState(null)
+      const rootRef = React.useRef(null)
+      const tooltipId = 'uh-session-token-tip-' + React.useId().replace(/:/g, '')
+      React.useEffect(() => {
+        let alive = true
+        setSnapshot(null)
+        setStatus('loading')
+        setActiveKey(null)
+        setAnchor(null)
+        const stop = watchSessionUsage(sid, timer, data => {
+          if (!alive) return
+          setSnapshot(data)
+          setStatus('ready')
+        }, () => {
+          if (alive) setStatus(current => current === 'ready' ? current : 'error')
+        })
+        return () => {
+          alive = false
+          stop()
+        }
+      }, [sid, timer, retryKey])
+      React.useEffect(() => {
+        if (activeKey === null) return
+        const dismiss = () => { setActiveKey(null); setAnchor(null) }
+        window.addEventListener('resize', dismiss)
+        window.addEventListener('scroll', dismiss, true)
+        return () => {
+          window.removeEventListener('resize', dismiss)
+          window.removeEventListener('scroll', dismiss, true)
+        }
+      }, [activeKey])
+      const breakdown = React.useMemo(() => sessionTokenBreakdown(snapshot?.totals), [snapshot])
+      const models = React.useMemo(() => sessionModels(snapshot?.perModel || [], language), [snapshot, language])
+      const activePart = breakdown.parts.find(part => part.key === activeKey) ?? null
+      const show = (key, node) => {
+        const measure = element => { const rect = element.getBoundingClientRect(); return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height } }
+        const target = measure(node)
+        setActiveKey(key)
+        setAnchor({ target, panel: rootRef.current ? measure(rootRef.current) : target })
+      }
+      const hide = () => { setActiveKey(null); setAnchor(null) }
+      if (status === 'loading') {
+        return React.createElement('div', { className: 'uh-session uh-session-state', role: 'status' }, pick(language, '正在加载会话用量…', 'Loading session usage…'))
+      }
+      if (status === 'error' || !snapshot) {
+        return React.createElement('div', { className: 'uh-session uh-session-state', role: 'status' },
+          React.createElement('span', null, pick(language, '会话用量加载失败。', 'Unable to load session usage.')),
+          React.createElement('button', { type: 'button', className: 'uh-session-retry', onClick: () => setRetryKey(value => value + 1) }, React.createElement(LineIcon, { name: 'refresh', size: 13 }), pick(language, '重试', 'Retry')),
+        )
+      }
+      if (!(breakdown.total > 0)) {
+        return React.createElement('div', { className: 'uh-session uh-session-state' }, pick(language, '此会话暂无 Token 用量', 'No token usage in this session yet'))
+      }
+      return React.createElement('div', { className: 'uh-session', 'data-session-usage': sid, ref: rootRef },
+        React.createElement('div', { className: 'uh-session-tokens' },
+          React.createElement('div', { className: 'uh-session-heading' },
+            React.createElement('span', null, pick(language, 'Token 分布', 'Token distribution')),
+            React.createElement('span', { className: 'uh-session-total', title: fmtCount(breakdown.total, language) }, fmtCompact(breakdown.total)),
+          ),
+        React.createElement('div', { className: 'uh-session-bar', role: 'group', 'aria-label': pick(language, 'Token 分布', 'Token distribution'), onPointerLeave: hide },
+            breakdown.parts.map(part => {
+              const active = activeKey === part.key
+              const percent = sessionPercentText(part.share)
+              return React.createElement('button', {
+                key: part.key, type: 'button', className: 'uh-session-segment',
+                'data-token': part.key, 'data-active': active ? 'true' : undefined,
+                'aria-label': trendSeriesLabel(part.key, language) + ' ' + tokenDisplay(part.value, language) + ' ' + percent,
+                'aria-describedby': active ? tooltipId : undefined,
+                style: { flexGrow: part.value, backgroundColor: TREND_COLORS[part.key] },
+                onPointerEnter: event => show(part.key, event.currentTarget),
+                onFocus: event => show(part.key, event.currentTarget),
+                onClick: event => show(part.key, event.currentTarget),
+                onBlur: hide,
+                onKeyDown: event => { if (event.key === 'Escape') { event.stopPropagation(); hide() } },
+              })
+            }),
+          ),
+          React.createElement(SessionTokenTooltip, { id: tooltipId, part: activePart, language, rect: anchor?.target ?? null, panelRect: anchor?.panel ?? null }),
+        ),
+        models.length > 0 ? React.createElement('div', { className: 'uh-session-models-wrap' },
+          React.createElement('div', { className: 'uh-session-heading' }, React.createElement('span', null, pick(language, '模型', 'Models'))),
+          React.createElement(SessionModels, { rows: snapshot.perModel, language }),
+        ) : null,
+      )
+    }
+
     // Seats are installed only while their slot exists and only while the reader's
     // location preference includes them. main is registered before the panel row
     // that addresses it, and dropped after it: a row must never point at a missing
@@ -6550,6 +6803,10 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
         }
       }
       const disposers = [
+        slots.inject('conversation.session.panel.section', () => slots.register(
+          { name: 'conversation.session.panel.section', id: 'all-usage', order: 120, label: () => pick(currentLanguage(), '会话用量', 'Session usage') },
+          ({ sessionId }) => sessionId ? React.createElement(SessionUsage, { key: sessionId, sid: sessionId, timer }) : null,
+        )),
         slots.inject('sidebar.footer.action', () => {
           footerSeat = true
           sync()
