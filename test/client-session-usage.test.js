@@ -423,7 +423,7 @@ test('session styles use host tokens and a pointer-transparent fixed tooltip', (
   assert.match(source, /\.uh-session-summary \{[^\n]*display:flex[^\n]*justify-content:space-between/)
   assert.match(source, /\.uh-session-rate strong \{[^\n]*color:var\(--uh-series-cache-read\)/)
   assert.match(source, /\.uh-session-tip \{[^\n]*position:fixed[^\n]*pointer-events:none/)
-  assert.match(source, /--uh-series-input:#4d91db; --uh-series-cache-read:#3ab671; --uh-series-cache-write:#bb78db; --uh-series-output:#db7858; --uh-series-reasoning:#929ba9;/)
+  assert.match(source, /--uh-series-input:#2994fc; --uh-series-cache-read:#10b969; --uh-series-cache-write:#cc5cfd; --uh-series-output:#f96733; --uh-series-reasoning:#8899b5;/)
   assert.match(source, /\.uh-session-fold\[aria-expanded="true"\] \.uh-session-chevron \{ transform:rotate\(180deg\); \}/)
   assert.match(source, /\.uh-session-segment::after \{ content:''; position:absolute; inset:-6px; \}/, 'thin segments need a larger invisible hit target')
   assert.match(source, /background:transparent; color:var\(--dsw-alias-label-secondary\); font:inherit; font-size:12px/, 'the fold discoverability label must use secondary ink')
