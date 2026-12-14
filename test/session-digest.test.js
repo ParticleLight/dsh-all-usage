@@ -87,6 +87,52 @@ test('the per-session digest describes exactly the rows that were folded', () =>
   assert.equal(host.state.usageByLocalDate.get('2026-08-17').size, 2)
 })
 
+test('session usage isolates shared models and conserves calls and tokens after row eviction', () => {
+  const { state, aggregation } = makeHost()
+  const first = row('a:step:1:1', 'a', 'ws-a', '2026-08-17', 'flash', '0.1', 1)
+  const sameHour = row('a:step:1:2', 'a', 'ws-a', '2026-08-17', 'flash', '0.1', 1)
+  const second = row('a:step:2:1', 'a', 'ws-b', '2026-08-18', 'flash', '0.2', 2)
+  const routed = row('a:step:2:2', 'a', 'ws-b', '2026-08-18', 'flash', '0.3', 2)
+  routed.identity = aggregation.makeIdentity('gateway', 'auto', 'flash')
+  routed.values = { input: 7, output: 6, cacheRead: 5, cacheWrite: 4, reasoning: 3 }
+  const other = row('b:step:1:1', 'b', 'ws-a', '2026-08-17', 'flash', '0.4', 1)
+  for (const sample of [first, sameHour, second, routed, other]) aggregation.foldUsageRow(sample)
+  assert.equal(aggregation.evictColdRows({ rows: 0 }).rows, 5)
+  const before = structuredClone(state.perSession)
+  const result = aggregation.querySessionUsage('a')
+  assert.deepEqual(result, {
+    sid: 'a',
+    totals: { calls: 4, input: 37, output: 12, cacheRead: 8, cacheWrite: 4, reasoning: 3 },
+    perModel: [
+      { ...aggregation.serializeIdentity(first.identity), calls: 3, input: 30, output: 6, cacheRead: 3, cacheWrite: 0, reasoning: 0 },
+      { ...aggregation.serializeIdentity(routed.identity), calls: 1, ...routed.values },
+    ],
+  })
+  const sibling = aggregation.querySessionUsage('b')
+  assert.deepEqual(sibling.totals, { calls: 1, ...other.values })
+  assert.equal(sibling.perModel.length, 1)
+  assert.deepEqual(aggregation.querySessionUsage('a'), result)
+  assert.deepEqual(state.perSession, before)
+  assert.equal(state.usageByStep.size, 0)
+  assert.equal(state.queryCache.size, 0)
+  const all = aggregation.queryUsageScope({ start: first.date, end: second.date, utc: true })
+  for (const key of Object.keys(result.totals)) {
+    assert.equal(result.perModel.reduce((sum, model) => sum + model[key], 0), result.totals[key], key)
+    assert.equal(result.totals[key] + sibling.totals[key], all.totals[key], key)
+  }
+})
+
+test('session usage returns zeroes without creating a digest or visiting another session', () => {
+  const { state, aggregation } = makeHost()
+  state.perSession.set('other', { get buckets() { assert.fail('unrelated session') } })
+  assert.deepEqual(aggregation.querySessionUsage('empty'), {
+    sid: 'empty',
+    totals: { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 },
+    perModel: [],
+  })
+  assert.equal(state.perSession.has('empty'), false)
+})
+
 test('a session unwinds from the digest alone, with its rows already gone', () => {
   const host = makeHost()
   const rows = [

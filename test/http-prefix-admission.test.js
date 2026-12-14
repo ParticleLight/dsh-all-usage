@@ -64,6 +64,7 @@ function createHost({ connection, waterfall } = {}) {
     aggregation: {
       queryScopeFromRequest: () => ({ ok: true, scope: {} }),
       queryUsageScope: () => ({ ok: true }),
+      querySessionUsage: (sid) => { calls.push('session:' + sid); return { sid, totals: { calls: 1 }, perModel: [] } },
       queryRecords: async () => ({ records: [] }),
       snapshot: () => { calls.push('snapshot'); return { ok: true, requestToken: 'TEST-TOKEN' } },
       statusSnapshot: () => ({ ok: true }),
@@ -92,6 +93,37 @@ test('registers exactly one prefix route and no exact route', () => {
   assert.equal(app.route.kind, 'prefix')
   assert.equal(app.route.path, '/api/all-usage')
   assert.equal(app.registered.some((route) => route.kind === 'exact'), false)
+})
+
+test('session usage reads one decoded sid through the existing prefix admission', async () => {
+  const app = createHost()
+  const url = '/api/all-usage/session?sid=session%3A1%2B2'
+  const denied = makeResponse()
+  await app.handler(makeRequest('GET', url, { remoteAddress: '192.0.2.10' }), denied.res)
+  assert.equal(denied.res.statusCode, 403)
+  assert.deepEqual(app.calls, [])
+  const response = makeResponse()
+  await app.handler(makeRequest('GET', url, { headers: { host: '127.0.0.1:3080' } }), response.res)
+  assert.equal(response.res.statusCode, 200)
+  assert.equal(response.headers['cache-control'], 'no-store')
+  assert.deepEqual(JSON.parse(response.body()), { sid: 'session:1+2', totals: { calls: 1 }, perModel: [] })
+  assert.deepEqual(app.calls, ['waterfall', 'session:session:1+2'])
+})
+
+test('session usage rejects ambiguous or invalid ids and non-GET methods before lookup', async () => {
+  const app = createHost()
+  const path = '/api/all-usage/session'
+  const local = { headers: { host: '127.0.0.1:3080' } }
+  for (const query of ['', '?sid=', '?sid=%20', '?sid=a%00b', '?sid=a&sid=b', '?sid=' + 'x'.repeat(257)]) {
+    const response = makeResponse()
+    await app.handler(makeRequest('GET', path + query, local), response.res)
+    assert.equal(response.res.statusCode, 400, query)
+    assert.deepEqual(JSON.parse(response.body()), { ok: false, message: 'invalid-sid' })
+  }
+  const response = makeResponse()
+  await app.handler(makeRequest('POST', path + '?sid=a', local), response.res)
+  assert.equal(response.res.statusCode, 405)
+  assert.ok(app.calls.every(call => call === 'waterfall'))
 })
 
 test('unknown paths under the prefix stay 404 without reaching admission', async () => {
