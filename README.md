@@ -297,11 +297,13 @@ npm run check:pack
 
 ## 状态与更新
 
-当前最新发布版本为 `v1.2.6`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.6)｜npm：`npm i dsh-all-usage@1.2.6`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前最新发布版本为 `v1.2.7`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.7)｜npm：`npm i dsh-all-usage@1.2.6`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-### 最近发布：v1.2.6
+### 最近发布：v1.2.7
 
-- **修复左侧边栏顶部栏位置**：滚动时贴合页面顶部，并保留窗口标题栏避让。
+- **新增会话用量面板**：查看当前会话的总 Token、缓存命中率和各模型用量；悬停或聚焦分布条可查看各类占比，模型带品牌图标并默认展示用量最高的 3 个，其余可展开。
+- **每个模型显示缓存命中率和相对用量**：命中率与 Token 并列显示，下方绿色用量线以本会话用量最高的模型为满线，其余按用量比例缩短。
+- **不再设置 DSH 版本准入门槛**：不声明 `engines.dsh` 或 DSH 对等依赖，实际兼容性以测试记录为准，可用版本不再因版本范围被拦截。
 
 ### v1.2.5
 

@@ -298,11 +298,13 @@ npm run check:pack
 
 ## Status e atualizações
 
-A versão publicada mais recente é `v1.2.6` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.6) | npm: `npm i dsh-all-usage@1.2.6`). Veja [CHANGELOG.md](CHANGELOG.md) para o histórico completo de desenvolvimento e versões.
+A versão publicada mais recente é `v1.2.7` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.7) | npm: `npm i dsh-all-usage@1.2.6`). Veja [CHANGELOG.md](CHANGELOG.md) para o histórico completo de desenvolvimento e versões.
 
-### Última publicação: v1.2.6
+### Última publicação: v1.2.7
 
-- **Corrige a posição da barra de ferramentas lateral esquerda**: permanece no topo ao rolar e preserva o espaço da barra de título da janela.
+- **Novo painel de uso da sessão**: veja os tokens totais, a taxa de acerto de cache e o uso por modelo da sessão atual. Ao passar o cursor ou focar a barra de distribuição, o detalhamento aparece; os modelos têm ícones de marca, os três mais usados aparecem por padrão e os demais podem ser expandidos.
+- **Taxa de acerto de cache e uso relativo por modelo**: a taxa fica ao lado da contagem de tokens e a linha verde abaixo usa como referência o modelo mais usado da sessão, com comprimento proporcional ao uso.
+- **Sem barreira de versão do DSH**: `engines.dsh` e dependências peer do DSH não são declarados; a compatibilidade real é respaldada pelos registros de testes, evitando bloquear versões utilizáveis por uma faixa de versão.
 
 ### v1.2.5
 
