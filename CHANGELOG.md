@@ -4,11 +4,11 @@
 
 ### 新功能
 
-- **会话面板可查看当前会话的用量** —— Token 分布不再使用展开开关，悬浮或键盘聚焦色段即可查看分类用量与占比；模型前显示品牌图标，默认展示用量最高的 3 个，其余模型可展开查看。面板顶部同时展示总处理 Token 与缓存命中率；分布彩条采用 dsh-context 式的连续轨道和高饱和发色思路，保留蓝、绿、紫、橙、冷灰五色色相并略降明度、提高纯度，色段首尾相接、整体外缘圆角、内部直角，悬停时提亮当前色段；悬浮明细使用更沉稳的宿主底色，避免亮灰提示背景。每个模型条目将缓存命中率与 Token 用量并列显示，并在下方以本会话用量最高的模型为满线基准，按用量比例绘制绿色用量线。
+- **会话面板可查看当前会话的用量** —— Token 分布不再使用展开开关，悬浮或键盘聚焦色段即可查看分类用量与占比；模型前显示品牌图标，默认展示用量最高的 3 个，其余模型可展开查看。面板顶部同时展示总处理 Token 与缓存命中率；分布彩条采用 dsh-context 式的连续轨道和高饱和发色思路，保留蓝、绿、紫、橙、冷灰五色色相并进一步提高饱和度，让彩条更鲜艳；主彩条厚度由 14px 减薄到 12px，色段首尾相接、整体外缘圆角、内部直角，悬停时提亮当前色段；悬浮明细使用更沉稳的宿主底色，避免亮灰提示背景。每个模型条目将缓存命中率与 Token 用量并列显示，并在下方以本会话用量最高的模型为满线基准，按用量比例绘制绿色用量线。
 
 ### Features
 
-- **Session usage in the session panel** — Hover or focus a token-bar segment for its count and share instead of expanding the breakdown. Model rows show brand icons, display the top three by usage by default, and offer an expand control for the rest. The panel header also shows total processed tokens and the cache hit rate. The distribution bar uses a dsh-context-style continuous track with richer, slightly deeper versions of our blue, green, purple, orange and cool-gray hues: edge-to-edge segments, rounded outer corners, square internal edges, and a brighter hovered segment. The detail tooltip uses a deeper host surface instead of the bright gray overlay. Each model row places its cache hit rate beside the token count and adds a green usage line below, scaled against the session’s highest-usage model.
+- **Session usage in the session panel** — Hover or focus a token-bar segment for its count and share instead of expanding the breakdown. Model rows show brand icons, display the top three by usage by default, and offer an expand control for the rest. The panel header also shows total processed tokens and the cache hit rate. The distribution bar follows the dsh-context-style continuous track and keeps our blue, green, purple, orange and cool-gray hues with even higher saturation for more vivid segments. The main bar is slightly thinner at 12px, with edge-to-edge segments, rounded outer corners, square internal edges, and a brighter hovered segment. The detail tooltip uses a deeper host surface instead of the bright gray overlay. Each model row places its cache hit rate beside the token count and adds a green usage line below, scaled against the session’s highest-usage model.
 
 ## v1.2.6（2026-11-30）
 

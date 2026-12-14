@@ -447,7 +447,7 @@ test('session polling encodes the id, ignores stale or mismatched replies, and c
 })
 
 test('session styles use host tokens and a pointer-transparent fixed tooltip', () => {
-  assert.match(source, /\.uh-session-bar \{[^\n]*position:relative;[^\n]*display:flex;[^\n]*gap:0;[^\n]*height:14px;[^\n]*border-radius:5px;[^\n]*background:color-mix\(/)
+  assert.match(source, /\.uh-session-bar \{[^\n]*position:relative;[^\n]*display:flex;[^\n]*gap:0;[^\n]*height:12px;[^\n]*border-radius:5px;[^\n]*background:color-mix\(/)
   assert.match(source, /body\[data-ds-dark-theme\] \.uh-session-bar \{[^\n]*32%, transparent\)/)
   assert.match(source, /\.uh-session-segment \{[^\n]*height:100%;[^\n]*border-radius:0;[^\n]*transition:filter \.2s ease-in-out, opacity \.2s ease-in-out;/)
   assert.match(source, /\.uh-session-segment:first-child \{ border-radius:5px 0 0 5px; \}/)
@@ -458,7 +458,7 @@ test('session styles use host tokens and a pointer-transparent fixed tooltip', (
   assert.match(source, /\.uh-session-rate strong \{[^\n]*color:var\(--uh-series-cache-read\)/)
   assert.match(source, /\.uh-session-tip \{[^\n]*position:fixed[^\n]*pointer-events:none/)
   assert.ok(source.includes('background:linear-gradient(color-mix(in srgb, var(--dsw-alias-bg-base) 94%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 94%, transparent)), var(--dsw-alias-bg-layer-1, #1a1c20);'), 'session tooltip uses the deeper host surface instead of bright overlay')
-  assert.match(source, /--uh-series-input:#2994fc; --uh-series-cache-read:#10b969; --uh-series-cache-write:#cc5cfd; --uh-series-output:#f96733; --uh-series-reasoning:#8899b5;/)
+  assert.match(source, /--uh-series-input:#018dfc; --uh-series-cache-read:#03c46e; --uh-series-cache-write:#c94aff; --uh-series-output:#fd5a16; --uh-series-reasoning:#7d99c7;/)
   assert.match(source, /\.uh-session-fold\[aria-expanded="true"\] \.uh-session-chevron \{ transform:rotate\(180deg\); \}/)
   assert.match(source, /\.uh-session-model \{ display:flex; flex-direction:column;/)
   assert.match(source, /\.uh-session-count, \.uh-session-model-hit \{[^\n]*font-variant-numeric:tabular-nums; white-space:nowrap; \}/)
