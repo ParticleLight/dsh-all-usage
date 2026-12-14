@@ -301,11 +301,29 @@ test('models show the top three with leading icons and expand to the remaining o
   assert.equal(rows.length, 3)
   assert.equal(textOf(tree).includes('gemini-pro'), false)
   for (const [index, key] of [[0, 'anthropic'], [1, 'openai'], [2, 'deepseek']]) {
-    const icons = rows[index].children.filter(child => child.tag === 'MODEL_ICON')
+    const icons = nodes(rows[index], child => child.tag === 'MODEL_ICON')
     assert.equal(icons.length, 1)
     assert.equal(icons[0].props.iconKey, key)
     assert.equal(icons[0].props.size, 16)
   }
+  const hitNodes = rows.map(row => hasClass(row, 'uh-session-model-hit')[0])
+  assert.deepEqual(hitNodes.map(textOf), ['71.4%', '62.5%', '75.0%'], 'each model shows its own cache-read hit rate beside its token count')
+  assert.deepEqual(hitNodes.map(node => node.props['aria-label']), ['缓存命中率 71.4%', '缓存命中率 62.5%', '缓存命中率 75.0%'])
+  for (const [index, row] of rows.entries()) {
+    const main = hasClass(row, 'uh-session-model-main')[0]
+    assert.ok(main.children.includes(hitNodes[index]), 'hit rate shares the main row with model name and token count')
+    assert.ok(main.children.includes(hasClass(row, 'uh-session-count')[0]), 'token count and hit rate are sibling columns')
+    assert.equal(hasClass(row, 'uh-session-model-rate').length, 0, 'no extra labeled hit-rate line is rendered')
+  }
+  const fills = rows.map(row => hasClass(row, 'uh-session-model-fill')[0])
+  assert.equal(fills[0].props.style.width, '100%', 'the most-used model fills the reference line')
+  assert.ok(Math.abs(parseFloat(fills[1].props.style.width) - 1200 / 2100 * 100) < 1e-9, 'gpt line is proportional to the max model')
+  assert.ok(Math.abs(parseFloat(fills[2].props.style.width) - 1100 / 2100 * 100) < 1e-9, 'deepseek line is proportional to the max model')
+  const meters = rows.map(row => hasClass(row, 'uh-session-model-meter')[0])
+  assert.deepEqual(meters.map(meter => meter.props.role), ['meter', 'meter', 'meter'])
+  assert.deepEqual(meters.map(meter => meter.props['aria-valuenow']), [100, 57.1, 52.4])
+  assert.deepEqual(meters.map(meter => meter.props['aria-valuetext']), ['100.0%', '57.1%', '52.4%'])
+  assert.equal(meters[0].props['aria-label'], 'claude-sonnet')
   let fold = hasClass(tree, 'uh-session-fold')[0]
   assert.equal(fold.props['aria-expanded'], false)
   assert.equal(fold.props['aria-controls'], hasClass(tree, 'uh-session-models')[0].props.id)
@@ -315,6 +333,12 @@ test('models show the top three with leading icons and expand to the remaining o
   rows = hasClass(tree, 'uh-session-model')
   assert.equal(rows.length, 4)
   assert.match(textOf(rows[3]), /gemini-pro/)
+  const extraHit = hasClass(rows[3], 'uh-session-model-hit')[0]
+  assert.equal(textOf(extraHit), '80.0%', 'extra models also show cache hit rate inline')
+  assert.equal(extraHit.props['aria-label'], '缓存命中率 80.0%')
+  const extraFill = hasClass(rows[3], 'uh-session-model-fill')[0]
+  assert.ok(Math.abs(parseFloat(extraFill.props.style.width) - 600 / 2100 * 100) < 1e-9, 'expanded rows use the same session max as reference')
+  assert.equal(hasClass(tree, 'uh-session-model-fill')[0].props.style.width, '100%', 'expanding does not change the reference model')
   fold = hasClass(tree, 'uh-session-fold')[0]
   assert.equal(fold.props['aria-expanded'], true)
   assert.match(textOf(fold), /收起/)
@@ -336,9 +360,19 @@ test('three models need no fold; duplicates are merged before ranking and zero-t
     { model: 'unknown-small', input: 100 },
   ], 'en')
   assert.deepEqual(rows.map(row => [row.model, row.tokens]), [['deepseek-v4', 800], ['gpt-4o', 500], ['claude-sonnet', 450], ['unknown-small', 100]])
+  assert.deepEqual(rows.map(row => row.usageShare), [100, 62.5, 56.25, 12.5])
+  assert.deepEqual(rows.map(row => row.hitRate), [0, 0, 0, 0], 'no cache history yields 0.0%')
+  const ranked = h.sessionModels(sample.perModel, 'zh')
+  assert.deepEqual(ranked.map(row => row.tokens), [2100, 1200, 1100, 600])
+  assert.deepEqual(ranked.map(row => Number(row.hitRate.toFixed(1))), [71.4, 62.5, 75, 80])
+  assert.ok(ranked.every(row => row.usageShare <= 100) && ranked[0].usageShare === 100)
   const view = h.runtime.mount(h.e(h.SessionModels, { rows: sample.perModel.slice(0, 3), language: 'en' }))
   assert.equal(hasClass(view, 'uh-session-model').length, 3)
   assert.equal(hasClass(view, 'uh-session-fold').length, 0)
+  const englishHit = hasClass(view, 'uh-session-model-hit')[0]
+  assert.equal(textOf(englishHit), '71.4%')
+  assert.equal(englishHit.props.title, 'Cache Hit Rate')
+  assert.equal(englishHit.props['aria-label'], 'Cache Hit Rate 71.4%')
 })
 
 test('empty, failed, and retry states keep the session panel informative', () => {
@@ -426,6 +460,11 @@ test('session styles use host tokens and a pointer-transparent fixed tooltip', (
   assert.ok(source.includes('background:linear-gradient(color-mix(in srgb, var(--dsw-alias-bg-base) 94%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 94%, transparent)), var(--dsw-alias-bg-layer-1, #1a1c20);'), 'session tooltip uses the deeper host surface instead of bright overlay')
   assert.match(source, /--uh-series-input:#2994fc; --uh-series-cache-read:#10b969; --uh-series-cache-write:#cc5cfd; --uh-series-output:#f96733; --uh-series-reasoning:#8899b5;/)
   assert.match(source, /\.uh-session-fold\[aria-expanded="true"\] \.uh-session-chevron \{ transform:rotate\(180deg\); \}/)
+  assert.match(source, /\.uh-session-model \{ display:flex; flex-direction:column;/)
+  assert.match(source, /\.uh-session-count, \.uh-session-model-hit \{[^\n]*font-variant-numeric:tabular-nums; white-space:nowrap; \}/)
+  assert.match(source, /\.uh-session-model-hit \{ width:44px; text-align:right; \}/)
+  assert.match(source, /\.uh-session-model-meter \{[^\n]*height:3px;[^\n]*border-radius:999px;[^\n]*overflow:hidden;/)
+  assert.match(source, /\.uh-session-model-fill \{ height:100%; border-radius:inherit; background:var\(--uh-series-cache-read\); \}/)
   assert.match(source, /\.uh-session-segment::after \{ content:''; position:absolute; inset:-6px; \}/, 'thin segments need a larger invisible hit target')
   assert.match(source, /background:transparent; color:var\(--dsw-alias-label-secondary\); font:inherit; font-size:12px/, 'the fold discoverability label must use secondary ink')
   assert.match(source, /@media \(prefers-reduced-motion: reduce\) \{ \.uh-session-chevron, \.uh-session-segment \{ transition:none !important; \} \}/)

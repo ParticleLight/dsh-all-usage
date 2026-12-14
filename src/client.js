@@ -3601,10 +3601,15 @@ body[data-ds-dark-theme] .uh-session-bar { background:color-mix(in srgb, var(--c
 .uh-session-tip-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .uh-session-tip-value { color:var(--dsw-alias-label-primary); font-size:15px; font-weight:650; line-height:1.3; font-variant-numeric:tabular-nums; }
 .uh-session-tip-share { margin-top:3px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
-.uh-session-models { display:flex; flex-direction:column; gap:1px; margin:0 -6px; }
-.uh-session-model { display:flex; align-items:center; gap:8px; min-width:0; min-height:28px; padding:0 6px; border-radius:6px; font-size:13px; line-height:20px; }
+.uh-session-models { display:flex; flex-direction:column; gap:2px; margin:0 -6px; }
+.uh-session-model { display:flex; flex-direction:column; gap:2px; min-width:0; padding:4px 6px 5px; border-radius:6px; font-size:13px; line-height:20px; }
+.uh-session-model-main { display:flex; align-items:center; gap:8px; min-width:0; }
 .uh-session-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
-.uh-session-count { flex:none; color:var(--dsw-alias-label-secondary); font-size:12px; font-variant-numeric:tabular-nums; }
+.uh-session-count, .uh-session-model-hit { flex:none; color:var(--dsw-alias-label-secondary); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.uh-session-model-hit { width:44px; text-align:right; }
+.uh-session-model-meter { height:3px; margin:2px 0 0 24px; border-radius:999px; background:color-mix(in srgb, var(--color-neutral-500, var(--dsw-alias-label-tertiary)) 18%, transparent); overflow:hidden; }
+body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb, var(--color-neutral-500, var(--dsw-alias-label-tertiary)) 32%, transparent); }
+.uh-session-model-fill { height:100%; border-radius:inherit; background:var(--uh-series-cache-read); }
 .uh-session-fold, .uh-session-retry { display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:0 6px; border:0; border-radius:6px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; line-height:20px; cursor:pointer; }
 .uh-session-fold { align-self:stretch; justify-content:flex-start; margin:0 -6px; padding-left:6px; }
 .uh-session-fold:hover, .uh-session-retry:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
@@ -6583,9 +6588,15 @@ body[data-ds-dark-theme] .uh-session-bar { background:color-mix(in srgb, var(--c
     }
     function sessionModels(rows, language) {
       const models = aggregateModelRows(rows, 'model', pick(language, '未知供应商', 'Unknown provider'), pick(language, '未知模型', 'Unknown model'))
-      return models.map(row => ({ ...row, tokens: processedTokensOf(row) }))
+      const ranked = models.map(row => ({ ...row, tokens: processedTokensOf(row) }))
         .filter(row => row.tokens > 0)
         .sort((a, b) => b.tokens - a.tokens || a.model.localeCompare(b.model))
+      const maxTokens = ranked.length > 0 ? ranked[0].tokens : 0
+      return ranked.map(row => ({
+        ...row,
+        hitRate: rateOf(Number(row.input) || 0, Number(row.cacheRead) || 0),
+        usageShare: maxTokens > 0 ? row.tokens / maxTokens * 100 : 0,
+      }))
     }
 
     function SessionModels({ rows, language }) {
@@ -6597,9 +6608,15 @@ body[data-ds-dark-theme] .uh-session-bar { background:color-mix(in srgb, var(--c
       return React.createElement(React.Fragment, null,
         React.createElement('div', { className: 'uh-session-models', id: listId },
           visible.map(row => React.createElement('div', { key: row.model, className: 'uh-session-model' },
-            React.createElement(MemoModelIcon, { iconKey: row.iconKey, size: 16 }),
-            React.createElement('span', { className: 'uh-session-name', title: row.model }, row.model),
-            React.createElement('span', { className: 'uh-session-count', title: fmtCount(row.tokens, language) }, fmtCompact(row.tokens)),
+            React.createElement('div', { className: 'uh-session-model-main' },
+              React.createElement(MemoModelIcon, { iconKey: row.iconKey, size: 16 }),
+              React.createElement('span', { className: 'uh-session-name', title: row.model }, row.model),
+              React.createElement('span', { className: 'uh-session-count', title: fmtCount(row.tokens, language) }, fmtCompact(row.tokens)),
+              React.createElement('span', { className: 'uh-session-model-hit', title: pick(language, '缓存命中率', 'Cache Hit Rate'), 'aria-label': pick(language, '缓存命中率', 'Cache Hit Rate') + ' ' + row.hitRate.toFixed(1) + '%' }, row.hitRate.toFixed(1) + '%'),
+            ),
+            React.createElement('div', { className: 'uh-session-model-meter', role: 'meter', 'aria-label': row.model, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(row.usageShare * 10) / 10, 'aria-valuetext': row.usageShare.toFixed(1) + '%' },
+              React.createElement('div', { className: 'uh-session-model-fill', style: { width: Math.max(0, Math.min(100, row.usageShare)) + '%' } }),
+            ),
           )),
         ),
         more > 0 ? React.createElement('button', {
