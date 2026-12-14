@@ -3581,7 +3581,10 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-session { display:flex; flex-direction:column; gap:12px; padding:4px 6px; color:var(--dsw-alias-label-primary); font-size:13px; line-height:1.4; }
 .uh-session-tokens, .uh-session-models-wrap { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .uh-session-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; font-weight:500; }
-.uh-session-total { flex:none; color:var(--dsw-alias-label-primary); font-weight:600; font-variant-numeric:tabular-nums; }
+.uh-session-summary { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 8px; min-width:0; }
+.uh-session-total { flex:none; color:var(--dsw-alias-label-primary); font-size:17px; line-height:22px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.uh-session-rate { display:inline-flex; align-items:baseline; gap:6px; flex:none; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; white-space:nowrap; }
+.uh-session-rate strong { color:var(--uh-series-cache-read); font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; }
 .uh-session-bar { display:flex; align-items:center; gap:2px; height:20px; }
 .uh-session-segment { position:relative; appearance:none; flex:0 1 0; min-width:4px; height:20px; padding:6px 0; border:0; border-radius:5px; box-sizing:border-box; background-clip:content-box; cursor:default; }
 .uh-session-segment::after { content:''; position:absolute; inset:-6px; }
@@ -6552,6 +6555,13 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
     const SESSION_MODEL_LIMIT = 3
     const SESSION_TOKEN_KEYS = ['input', 'cacheRead', 'cacheWrite', 'output', 'reasoning']
     function sessionPercentText(value) { return (value >= 10 ? Math.round(value) : Math.round(value * 10) / 10) + '%' }
+    function sessionTokenTotalLabel(value) {
+      const count = typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : 0
+      if (count < 1000) return fmtCount(count, 'en') + ' Token'
+      if (count < 999950) return (Math.round(count / 100) / 10).toFixed(1) + 'k Token'
+      if (count < 999950000) return (count / 1000000).toFixed(1) + 'M Token'
+      return (count / 1000000000).toFixed(1) + 'B Token'
+    }
     function sessionTokenBreakdown(totals) {
       let total = 0
       const values = {}
@@ -6685,6 +6695,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
       const breakdown = React.useMemo(() => sessionTokenBreakdown(snapshot?.totals), [snapshot])
       const models = React.useMemo(() => sessionModels(snapshot?.perModel || [], language), [snapshot, language])
       const activePart = breakdown.parts.find(part => part.key === activeKey) ?? null
+      const cacheRate = rateOf(breakdown.values.input, breakdown.values.cacheRead)
       const show = (key, node) => {
         const measure = element => { const rect = element.getBoundingClientRect(); return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height } }
         const target = measure(node)
@@ -6705,12 +6716,13 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
         return React.createElement('div', { className: 'uh-session uh-session-state' }, pick(language, '此会话暂无 Token 用量', 'No token usage in this session yet'))
       }
       return React.createElement('div', { className: 'uh-session', 'data-session-usage': sid, ref: rootRef },
+        React.createElement('div', { className: 'uh-session-summary' },
+          React.createElement('span', { className: 'uh-session-total', title: fmtCount(breakdown.total, language) }, sessionTokenTotalLabel(breakdown.total)),
+          React.createElement('span', { className: 'uh-session-rate' }, pick(language, '缓存命中率', 'Cache Hit Rate'), React.createElement('strong', null, cacheRate.toFixed(1) + '%')),
+        ),
         React.createElement('div', { className: 'uh-session-tokens' },
-          React.createElement('div', { className: 'uh-session-heading' },
-            React.createElement('span', null, pick(language, 'Token 分布', 'Token distribution')),
-            React.createElement('span', { className: 'uh-session-total', title: fmtCount(breakdown.total, language) }, fmtCompact(breakdown.total)),
-          ),
-        React.createElement('div', { className: 'uh-session-bar', role: 'group', 'aria-label': pick(language, 'Token 分布', 'Token distribution'), onPointerLeave: hide },
+          React.createElement('div', { className: 'uh-session-heading' }, React.createElement('span', null, pick(language, 'Token 分布', 'Token distribution'))),
+          React.createElement('div', { className: 'uh-session-bar', role: 'group', 'aria-label': pick(language, 'Token 分布', 'Token distribution'), onPointerLeave: hide },
             breakdown.parts.map(part => {
               const active = activeKey === part.key
               const percent = sessionPercentText(part.share)

@@ -166,7 +166,7 @@ function createSessionHarness(language = 'zh') {
   const api = new Function(
     'React', 'useUsageLanguage', 'watchSessionUsage', 'aggregateModelRows', 'processedTokensOf', 'rateOf', 'pick', 'pickFormat',
     'fmtCompact', 'fmtCount', 'tokenDisplay', 'trendSeriesLabel', 'TREND_COLORS', 'MemoModelIcon', 'LineIcon', 'uhFixedLayer', 'window',
-    componentSource + '\nreturn { sessionTokenBreakdown, sessionModels, SessionModels, SessionUsage, SESSION_TOKEN_KEYS }',
+    componentSource + '\nreturn { sessionTokenBreakdown, sessionTokenTotalLabel, sessionModels, SessionModels, SessionUsage, SESSION_TOKEN_KEYS }',
   )(
     runtime.React,
     () => [language, () => {}],
@@ -235,6 +235,17 @@ test('token breakdown uses the five processed categories and exact shares', () =
   assert.equal(h.sessionTokenBreakdown(null).parts.length, 0)
 })
 
+test('summary formats compact processed tokens and the cache hit rate', () => {
+  const h = createSessionHarness('zh')
+  assert.equal(h.sessionTokenTotalLabel(2_000_000), '2.0M Token')
+  assert.equal(h.sessionTokenTotalLabel(205_000), '205.0k Token')
+  assert.equal(h.sessionTokenTotalLabel(999_949), '999.9k Token')
+  assert.equal(h.sessionTokenTotalLabel(999_950), '1.0M Token')
+  assert.equal(h.sessionTokenTotalLabel(1_260_000_000), '1.3B Token')
+  assert.equal(h.sessionTokenTotalLabel(999), '999 Token')
+  assert.equal(h.sessionTokenTotalLabel(0), '0 Token')
+})
+
 test('hover and focus reveal only the active token category; leaving hides it and no token toggle exists', () => {
   const h = createSessionHarness('zh')
   const view = h.runtime.mount(h.e(h.SessionUsage, { sid: 'session-a', timer: { id: 'timer' } }))
@@ -248,7 +259,9 @@ test('hover and focus reveal only the active token category; leaving hides it an
   assert.deepEqual(segments.map(node => node.props['data-token']), ['input', 'cacheRead', 'cacheWrite', 'output', 'reasoning'])
   assert.equal(nodes(ready, node => node.props?.['aria-expanded'] !== undefined).length, 1, 'only the model list has a fold control')
   assert.match(textOf(ready), /Token 分布/)
-  assert.match(textOf(ready), /5k/)
+  assert.match(textOf(hasClass(ready, 'uh-session-summary')[0]), /5\.0k Token/)
+  assert.match(textOf(hasClass(ready, 'uh-session-summary')[0]), /缓存命中率 71\.4%/)
+  assert.equal(segments[0].props.style.backgroundColor, 'input-color')
 
   segments[1].props.onPointerEnter({ currentTarget: segments[1], pointerType: 'mouse' })
   const readTip = h.runtime.rerender()
@@ -400,6 +413,8 @@ test('session polling encodes the id, ignores stale or mismatched replies, and c
 
 test('session styles use host tokens and a pointer-transparent fixed tooltip', () => {
   assert.match(source, /\.uh-session-segment \{[^\n]*background-clip:content-box/)
+  assert.match(source, /\.uh-session-summary \{[^\n]*display:flex[^\n]*justify-content:space-between/)
+  assert.match(source, /\.uh-session-rate strong \{[^\n]*color:var\(--uh-series-cache-read\)/)
   assert.match(source, /\.uh-session-tip \{[^\n]*position:fixed[^\n]*pointer-events:none/)
   assert.match(source, /--uh-series-input:#5aa9ff; --uh-series-cache-read:#44d483; --uh-series-cache-write:#d98bff; --uh-series-output:#ff8c66; --uh-series-reasoning:#aab4c4;/)
   assert.match(source, /\.uh-session-fold\[aria-expanded="true"\] \.uh-session-chevron \{ transform:rotate\(180deg\); \}/)
