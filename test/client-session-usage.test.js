@@ -423,6 +423,7 @@ test('session styles use host tokens and a pointer-transparent fixed tooltip', (
   assert.match(source, /\.uh-session-summary \{[^\n]*display:flex[^\n]*justify-content:space-between/)
   assert.match(source, /\.uh-session-rate strong \{[^\n]*color:var\(--uh-series-cache-read\)/)
   assert.match(source, /\.uh-session-tip \{[^\n]*position:fixed[^\n]*pointer-events:none/)
+  assert.ok(source.includes('background:linear-gradient(color-mix(in srgb, var(--dsw-alias-bg-base) 94%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 94%, transparent)), var(--dsw-alias-bg-layer-1, #1a1c20);'), 'session tooltip uses the deeper host surface instead of bright overlay')
   assert.match(source, /--uh-series-input:#2994fc; --uh-series-cache-read:#10b969; --uh-series-cache-write:#cc5cfd; --uh-series-output:#f96733; --uh-series-reasoning:#8899b5;/)
   assert.match(source, /\.uh-session-fold\[aria-expanded="true"\] \.uh-session-chevron \{ transform:rotate\(180deg\); \}/)
   assert.match(source, /\.uh-session-segment::after \{ content:''; position:absolute; inset:-6px; \}/, 'thin segments need a larger invisible hit target')

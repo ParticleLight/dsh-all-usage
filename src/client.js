@@ -3595,7 +3595,7 @@ body[data-ds-dark-theme] .uh-session-bar { background:color-mix(in srgb, var(--c
 .uh-session-segment:hover, .uh-session-segment[data-active="true"] { filter:brightness(1.18); }
 .uh-session-segment:focus-visible, .uh-session-fold:focus-visible, .uh-session-retry:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, currentColor)); outline-offset:2px; }
 .uh-session-segment:focus-visible { outline-offset:-3px; }
-.uh-session-tip { position:fixed; z-index:1400; box-sizing:border-box; min-width:172px; max-width:230px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); box-shadow:var(--dsw-elevation-prominent, 0 8px 24px rgba(0,0,0,.2)); pointer-events:none; font-size:12px; line-height:1.4; }
+.uh-session-tip { position:fixed; z-index:1400; box-sizing:border-box; min-width:172px; max-width:230px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:linear-gradient(color-mix(in srgb, var(--dsw-alias-bg-base) 94%, transparent), color-mix(in srgb, var(--dsw-alias-bg-base) 94%, transparent)), var(--dsw-alias-bg-layer-1, #1a1c20); color:var(--dsw-alias-label-primary); box-shadow:var(--dsw-elevation-prominent, 0 8px 24px rgba(0,0,0,.2)); pointer-events:none; font-size:12px; line-height:1.4; }
 .uh-session-tip-head { display:flex; align-items:center; gap:6px; margin-bottom:6px; color:var(--dsw-alias-label-secondary); font-weight:500; }
 .uh-session-tip-dot { flex:none; width:8px; height:8px; border-radius:2px; }
 .uh-session-tip-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
