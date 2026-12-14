@@ -3585,14 +3585,14 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-session-total { flex:none; color:var(--dsw-alias-label-primary); font-size:17px; line-height:22px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .uh-session-rate { display:inline-flex; align-items:baseline; gap:6px; flex:none; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; white-space:nowrap; }
 .uh-session-rate strong { color:var(--uh-series-cache-read); font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; }
-.uh-session-bar { display:flex; align-items:center; gap:2px; height:20px; }
-.uh-session-segment { position:relative; appearance:none; flex:0 1 0; min-width:4px; height:20px; padding:0; border:0; border-radius:0; box-sizing:border-box; background:transparent; cursor:default; }
-.uh-session-segment::before { content:''; position:absolute; top:6px; bottom:6px; left:0; right:0; border-radius:0; background:var(--session-tone); }
-.uh-session-segment:first-child::before { border-radius:999px 0 0 999px; }
-.uh-session-segment:last-child::before { border-radius:0 999px 999px 0; }
-.uh-session-segment:only-child::before { border-radius:999px; }
+.uh-session-bar { position:relative; display:flex; align-items:stretch; gap:0; width:100%; height:14px; border-radius:5px; background:color-mix(in srgb, var(--color-neutral-500, var(--dsw-alias-label-tertiary)) 18%, transparent); }
+body[data-ds-dark-theme] .uh-session-bar { background:color-mix(in srgb, var(--color-neutral-500, var(--dsw-alias-label-tertiary)) 32%, transparent); }
+.uh-session-segment { position:relative; appearance:none; flex:0 1 0; min-width:4px; height:100%; padding:0; border:0; border-radius:0; box-sizing:border-box; background:transparent; cursor:default; transition:filter .2s ease-in-out, opacity .2s ease-in-out; }
+.uh-session-segment:first-child { border-radius:5px 0 0 5px; }
+.uh-session-segment:last-child { border-radius:0 5px 5px 0; }
+.uh-session-segment:only-child { border-radius:5px; }
 .uh-session-segment::after { content:''; position:absolute; inset:-6px; }
-.uh-session-segment:hover, .uh-session-segment[data-active="true"] { filter:brightness(1.14); }
+.uh-session-segment:hover, .uh-session-segment[data-active="true"] { filter:brightness(1.18); }
 .uh-session-segment:focus-visible, .uh-session-fold:focus-visible, .uh-session-retry:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, currentColor)); outline-offset:2px; }
 .uh-session-segment:focus-visible { outline-offset:-3px; }
 .uh-session-tip { position:fixed; z-index:1400; box-sizing:border-box; min-width:172px; max-width:230px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:10px; background:var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); box-shadow:var(--dsw-elevation-prominent, 0 8px 24px rgba(0,0,0,.2)); pointer-events:none; font-size:12px; line-height:1.4; }
@@ -3609,7 +3609,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-session-fold { align-self:stretch; justify-content:flex-start; margin:0 -6px; padding-left:6px; }
 .uh-session-fold:hover, .uh-session-retry:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
 .uh-session-chevron { flex:none; transition:transform .15s ease; }
-@media (prefers-reduced-motion: reduce) { .uh-session-chevron { transition:none !important; } }
+@media (prefers-reduced-motion: reduce) { .uh-session-chevron, .uh-session-segment { transition:none !important; } }
 .uh-session-fold[aria-expanded="true"] .uh-session-chevron { transform:rotate(180deg); }
 .uh-session-state { align-items:flex-start; gap:8px; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .uh-session-retry { color:var(--dsw-alias-label-primary); }
@@ -6735,7 +6735,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
                 'data-token': part.key, 'data-active': active ? 'true' : undefined,
                 'aria-label': trendSeriesLabel(part.key, language) + ' ' + tokenDisplay(part.value, language) + ' ' + percent,
                 'aria-describedby': active ? tooltipId : undefined,
-                style: { flexGrow: part.value, '--session-tone': TREND_COLORS[part.key] },
+                style: { flexGrow: part.value, backgroundColor: TREND_COLORS[part.key] },
                 onPointerEnter: event => show(part.key, event.currentTarget),
                 onFocus: event => show(part.key, event.currentTarget),
                 onClick: event => show(part.key, event.currentTarget),
