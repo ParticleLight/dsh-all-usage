@@ -4,13 +4,15 @@
 
 ### 新功能
 
-- **避免未来可用的版本被声明误拦** —— DSH 运行时声明采用向前兼容范围：已验证的 0.3.0-rc.2 可用，其后的 0.3.x、0.4.x（含预发布）也获准入，不再仅因未逐一列入而被宿主拦截。目前只有 rc.2 完成实测；0.5.0 预发布线及之后仍需验证后再纳入，原有版本支持不变。
-- **会话面板可查看当前会话的用量** —— Token 分布不再使用展开开关，悬浮或键盘聚焦色段即可查看分类用量与占比；模型前显示品牌图标，默认展示用量最高的 3 个，其余模型可展开查看。面板顶部同时展示总处理 Token 与缓存命中率；分布彩条采用 dsh-context 式的连续轨道和高饱和发色思路，保留蓝、绿、紫、橙、冷灰五色色相并进一步提高饱和度，让彩条更鲜艳；主彩条厚度进一步减薄到 10px（透明命中区保持 24px 高），色段首尾相接、整体外缘圆角、内部直角，悬停时提亮当前色段；悬浮明细使用更沉稳的宿主底色，避免亮灰提示背景。每个模型条目将缓存命中率与 Token 用量并列显示，并在下方以本会话用量最高的模型为满线基准，按用量比例绘制绿色用量线。各部分纵向间隔进一步收紧，面板更紧凑。
+- **支持 DSH 0.3.0-rc.2** —— 新运行时可直接使用；兼容声明同时放行后续 0.3.x 与 0.4.x 版本，避免实际可用的新版本被误拦。
+- **新增会话用量面板** —— 查看当前会话的总 Token、缓存命中率和模型用量；悬停或聚焦 Token 分布条可查看各类占比，模型带品牌图标并默认展示用量最高的 3 个，其余可展开。
+- **每个模型显示缓存命中率和相对用量** —— 命中率与 Token 并列显示，下方绿色用量线以本会话用量最高的模型为满线，其余按用量比例缩短。
 
 ### Features
 
-- **Usable future releases are not blocked by the declaration** — The DSH runtime declaration now uses a forward-compatible range: the verified 0.3.0-rc.2 is supported, along with later 0.3.x and 0.4.x releases and prereleases, so usable versions are not blocked merely for lacking an individual entry. Only rc.2 has been tested so far; the 0.5.0 prerelease line and later still require verification before admission. Support for existing versions is unchanged.
-- **Session usage in the session panel** — Hover or focus a token-bar segment for its count and share instead of expanding the breakdown. Model rows show brand icons, display the top three by usage by default, and offer an expand control for the rest. The panel header also shows total processed tokens and the cache hit rate. The distribution bar follows the dsh-context-style continuous track and keeps our blue, green, purple, orange and cool-gray hues with even higher saturation for more vivid segments. The main bar is thinner still at 10px, with a 24px effective hit target, edge-to-edge segments, rounded outer corners, square internal edges, and a brighter hovered segment. The detail tooltip uses a deeper host surface instead of the bright gray overlay. Each model row places its cache hit rate beside the token count and adds a green usage line below, scaled against the session’s highest-usage model. Vertical spacing between sections and rows is tightened for a more compact panel.
+- **DSH 0.3.0-rc.2 is supported** — this runtime now works out of the box; the compatibility declaration also admits later 0.3.x and 0.4.x releases so usable versions are not blocked merely for lacking an individual entry.
+- **New session usage panel** — see the current session's total tokens, cache hit rate, and usage by model. Hover or focus the token bar for a category breakdown; models have brand icons, with the top three shown by default and the rest expandable.
+- **Per-model cache hit rate and relative usage** — each model shows its hit rate beside its token count, with a green usage line below sized against the session's highest-usage model.
 
 ## v1.2.6（2026-11-30）
 
