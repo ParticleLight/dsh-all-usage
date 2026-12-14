@@ -3585,13 +3585,13 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-session-total { flex:none; color:var(--dsw-alias-label-primary); font-size:17px; line-height:22px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .uh-session-rate { display:inline-flex; align-items:baseline; gap:6px; flex:none; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; white-space:nowrap; }
 .uh-session-rate strong { color:var(--uh-series-cache-read); font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; }
-.uh-session-bar { position:relative; display:flex; align-items:stretch; gap:0; width:100%; height:12px; border-radius:5px; background:color-mix(in srgb, var(--color-neutral-500, var(--dsw-alias-label-tertiary)) 18%, transparent); }
+.uh-session-bar { position:relative; display:flex; align-items:stretch; gap:0; width:100%; height:10px; border-radius:5px; background:color-mix(in srgb, var(--color-neutral-500, var(--dsw-alias-label-tertiary)) 18%, transparent); }
 body[data-ds-dark-theme] .uh-session-bar { background:color-mix(in srgb, var(--color-neutral-500, var(--dsw-alias-label-tertiary)) 32%, transparent); }
 .uh-session-segment { position:relative; appearance:none; flex:0 1 0; min-width:4px; height:100%; padding:0; border:0; border-radius:0; box-sizing:border-box; background:transparent; cursor:default; transition:filter .2s ease-in-out, opacity .2s ease-in-out; }
 .uh-session-segment:first-child { border-radius:5px 0 0 5px; }
 .uh-session-segment:last-child { border-radius:0 5px 5px 0; }
 .uh-session-segment:only-child { border-radius:5px; }
-.uh-session-segment::after { content:''; position:absolute; inset:-6px; }
+.uh-session-segment::after { content:''; position:absolute; inset:-7px -6px; }
 .uh-session-segment:hover, .uh-session-segment[data-active="true"] { filter:brightness(1.18); }
 .uh-session-segment:focus-visible, .uh-session-fold:focus-visible, .uh-session-retry:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, currentColor)); outline-offset:2px; }
 .uh-session-segment:focus-visible { outline-offset:-3px; }

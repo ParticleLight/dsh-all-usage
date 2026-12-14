@@ -447,7 +447,7 @@ test('session polling encodes the id, ignores stale or mismatched replies, and c
 })
 
 test('session styles use host tokens and a pointer-transparent fixed tooltip', () => {
-  assert.match(source, /\.uh-session-bar \{[^\n]*position:relative;[^\n]*display:flex;[^\n]*gap:0;[^\n]*height:12px;[^\n]*border-radius:5px;[^\n]*background:color-mix\(/)
+  assert.match(source, /\.uh-session-bar \{[^\n]*position:relative;[^\n]*display:flex;[^\n]*gap:0;[^\n]*height:10px;[^\n]*border-radius:5px;[^\n]*background:color-mix\(/)
   assert.match(source, /body\[data-ds-dark-theme\] \.uh-session-bar \{[^\n]*32%, transparent\)/)
   assert.match(source, /\.uh-session-segment \{[^\n]*height:100%;[^\n]*border-radius:0;[^\n]*transition:filter \.2s ease-in-out, opacity \.2s ease-in-out;/)
   assert.match(source, /\.uh-session-segment:first-child \{ border-radius:5px 0 0 5px; \}/)
@@ -470,7 +470,7 @@ test('session styles use host tokens and a pointer-transparent fixed tooltip', (
   assert.match(source, /\.uh-session-model-hit \{ width:44px; text-align:right; \}/)
   assert.match(source, /\.uh-session-model-meter \{[^\n]*height:3px;[^\n]*border-radius:999px;[^\n]*overflow:hidden;/)
   assert.match(source, /\.uh-session-model-fill \{ height:100%; border-radius:inherit; background:var\(--uh-series-cache-read\); \}/)
-  assert.match(source, /\.uh-session-segment::after \{ content:''; position:absolute; inset:-6px; \}/, 'thin segments need a larger invisible hit target')
+  assert.match(source, /\.uh-session-segment::after \{ content:''; position:absolute; inset:-7px -6px; \}/, '10px bar keeps a 24px high invisible hit target')
   assert.match(source, /background:transparent; color:var\(--dsw-alias-label-secondary\); font:inherit; font-size:12px/, 'the fold discoverability label must use secondary ink')
   assert.match(source, /@media \(prefers-reduced-motion: reduce\) \{ \.uh-session-chevron, \.uh-session-segment \{ transition:none !important; \} \}/)
 })
