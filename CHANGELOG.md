@@ -4,11 +4,11 @@
 
 ### 新功能
 
-- **会话面板可查看当前会话的用量** —— Token 分布不再使用展开开关，悬浮或键盘聚焦色段即可查看分类用量与占比；模型前显示品牌图标，默认展示用量最高的 3 个，其余模型可展开查看。面板顶部同时展示总处理 Token 与缓存命中率；分布彩条采用类似 dsh-context 的连续轨道：色段首尾相接、整体外缘圆角、内部保持直角，并随宿主明暗切换底槽灰度。
+- **会话面板可查看当前会话的用量** —— Token 分布不再使用展开开关，悬浮或键盘聚焦色段即可查看分类用量与占比；模型前显示品牌图标，默认展示用量最高的 3 个，其余模型可展开查看。面板顶部同时展示总处理 Token 与缓存命中率；分布彩条采用类似 dsh-context 的连续轨道：色段首尾相接、整体外缘圆角、内部保持直角，随宿主明暗切换底槽灰度，五种数据色较原方案略微加深，悬停时提亮当前色段。
 
 ### Features
 
-- **Session usage in the session panel** — Hover or focus a token-bar segment for its count and share instead of expanding the breakdown. Model rows show brand icons, display the top three by usage by default, and offer an expand control for the rest. The panel header also shows total processed tokens and the cache hit rate. The distribution bar follows dsh-context’s continuous track style: segments meet edge to edge, only the outer corners are rounded, and the track tint follows the theme.
+- **Session usage in the session panel** — Hover or focus a token-bar segment for its count and share instead of expanding the breakdown. Model rows show brand icons, display the top three by usage by default, and offer an expand control for the rest. The panel header also shows total processed tokens and the cache hit rate. The distribution bar follows dsh-context’s continuous track style: segments meet edge to edge, only the outer corners are rounded, the track tint follows the theme, and the five data colors sit slightly deeper with a brighter hovered segment.
 
 ## v1.2.6（2026-11-30）
 
