@@ -7,11 +7,12 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const dshCompatibility = packageJson.dsh && packageJson.dsh.compatibility
 if (!packageJson.engines || packageJson.engines.node !== '>=22 <25') throw new Error('package.json must declare Node.js engines >=22 <25')
-// Admission is intentionally wider than the verified list: the current Web development runtime rc.1 is admitted alongside verified rc.2, and later 0.3/0.4 releases are not blocked just because each lacks an individual entry. Strict smoke still covers only rc.2. Keep the upper bound at a prerelease sentinel so the next minor line requires a fresh compatibility decision.
-const EXPECTED_RUNTIME_RANGE = '>=0.1.1-rc.1 <0.1.5-0 || >=0.1.5-rc.1 <0.1.6-0 || >=0.1.7-rc.2 <0.1.8-0 || >=0.2.0-rc.2 <0.2.1-0 || 0.2.1-alpha.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.2-alpha.3 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.5 || >=0.3.0-rc.1 <0.5.0-0'
+// DSH admission is intentionally unrestricted: omit engines.dsh and DSH peer requirements so the host applies its default admission instead of rejecting a usable runtime by version range. Keep the verified list as test evidence only, not as an installation constraint. Strict smoke still covers only rc.2.
+if (Object.hasOwn(packageJson.engines, 'dsh')) throw new Error('package.json must not declare engines.dsh')
+const dshPeers = Object.keys(packageJson.peerDependencies ?? {}).filter((name) => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'))
+if (dshPeers.length > 0) throw new Error('package.json must not declare DSH peer compatibility requirements: ' + dshPeers.join(', '))
 const REQUIRED_VERIFIED = ['0.3.0-rc.2', '0.2.2-rc.5', '0.2.2-rc.2', '0.2.2-rc.1', '0.2.2-alpha.3', '0.2.1-rc.2', '0.2.1-rc.1', '0.2.1-alpha.2', '0.2.0-rc.2', '0.1.7-rc.2', '0.1.5-rc.2', '0.1.5-rc.1', '0.1.1-rc.2', '0.1.1-rc.1']
-if (!dshCompatibility || dshCompatibility.runtime !== EXPECTED_RUNTIME_RANGE || !Array.isArray(dshCompatibility.verified)) throw new Error('package.json must declare the verified DSH compatibility range')
-if (packageJson.engines.dsh !== EXPECTED_RUNTIME_RANGE) throw new Error('package.json engines.dsh must match the declared DSH runtime range')
+if (!dshCompatibility || Object.hasOwn(dshCompatibility, 'runtime') || !Array.isArray(dshCompatibility.verified)) throw new Error('package.json must keep verified DSH test records without a runtime constraint')
 const missingVerified = REQUIRED_VERIFIED.filter((version) => !dshCompatibility.verified.includes(version))
 if (missingVerified.length > 0) throw new Error('package.json must list these verified DSH runtimes: ' + missingVerified.join(', '))
 // A version may only be called verified when it is actually smoke-tested, so
@@ -22,12 +23,11 @@ for (const version of dshCompatibility.verified) {
   if (!workflow.includes("'" + version + "'")) throw new Error('the CI smoke matrix does not cover the verified runtime ' + version)
   if (!smokeTest.includes("'" + version + "':")) throw new Error('test/dsh-runtime.test.js has no profile for the verified runtime ' + version)
 }
-// Keep the language-specific compatibility declarations aligned with package.json.
-for (const [path, language] of [['README.md', 'Chinese'], ['README.en.md', 'English']]) {
+// Keep documented test records aligned with package.json; they are evidence, not admission constraints.
+for (const [path, language] of [['README.md', 'Chinese'], ['README.en.md', 'English'], ['README.ja.md', 'Japanese'], ['README.es.md', 'Spanish'], ['README.fr.md', 'French'], ['README.de.md', 'German'], ['README.ru.md', 'Russian'], ['README.pt.md', 'Portuguese']]) {
   const readme = readFileSync(join(root, path), 'utf8')
-  const quotedRanges = [...readme.matchAll(/DSH runtime `([^`]+)`/g)].map((match) => match[1])
-  if (quotedRanges.length !== 1) throw new Error(`${path} must quote the declared DSH runtime range exactly once`)
-  if (quotedRanges[0] !== dshCompatibility.runtime) throw new Error(`${path} quotes DSH runtime "${quotedRanges[0]}" but package.json declares "${dshCompatibility.runtime}"`)
+  if (!readme.includes('engines.dsh')) throw new Error(`${path} (${language}) must explain that engines.dsh is intentionally omitted`)
+  if (readme.includes('DSH runtime `')) throw new Error(`${path} (${language}) must not document a declared DSH runtime constraint`)
   const undocumented = dshCompatibility.verified.filter((version) => !readme.includes(version))
   if (undocumented.length > 0) throw new Error(`${path} (${language}) does not mention the verified DSH runtime(s): ${undocumented.join(', ')}`)
 }

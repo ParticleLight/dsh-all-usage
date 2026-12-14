@@ -4,13 +4,13 @@
 
 ### 新功能
 
-- **兼容 DSH 0.3.0-rc.1 与 rc.2** —— 当前 Web 开发版与 rc.2 可直接使用；兼容声明同时放行后续 0.3.x 与 0.4.x，避免实际可用的新版本被误拦。
+- **不再设置 DSH 版本准入门槛** —— 插件不声明 `engines.dsh` 或 DSH 对等依赖，由宿主默认放行；实际兼容性以测试记录为准，避免可用版本被版本范围拦截。
 - **新增会话用量面板** —— 查看当前会话的总 Token、缓存命中率和模型用量；悬停或聚焦 Token 分布条可查看各类占比，模型带品牌图标并默认展示用量最高的 3 个，其余可展开。
 - **每个模型显示缓存命中率和相对用量** —— 命中率与 Token 并列显示，下方绿色用量线以本会话用量最高的模型为满线，其余按用量比例缩短。
 
 ### Features
 
-- **DSH 0.3.0-rc.1 and rc.2 are supported** — the current Web development runtime and rc.2 work out of the box; the compatibility declaration also admits later 0.3.x and 0.4.x releases so usable versions are not blocked merely for lacking an individual entry.
+- **No DSH version admission gate** — the plugin declares neither `engines.dsh` nor DSH peer dependencies, leaving admission to the host default; actual compatibility is backed by test records, so usable versions are not blocked by a version range.
 - **New session usage panel** — see the current session's total tokens, cache hit rate, and usage by model. Hover or focus the token bar for a category breakdown; models have brand icons, with the top three shown by default and the rest expandable.
 - **Per-model cache hit rate and relative usage** — each model shows its hit rate beside its token count, with a green usage line below sized against the session's highest-usage model.
 
