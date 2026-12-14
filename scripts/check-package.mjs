@@ -7,8 +7,8 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const dshCompatibility = packageJson.dsh && packageJson.dsh.compatibility
 if (!packageJson.engines || packageJson.engines.node !== '>=22 <25') throw new Error('package.json must declare Node.js engines >=22 <25')
-// Admission is intentionally wider than the verified list on the 0.3 and 0.4 lines: future releases are not blocked just because each one lacks an individual entry. Keep the upper bound at a prerelease sentinel so the next minor line requires a fresh compatibility decision.
-const EXPECTED_RUNTIME_RANGE = '>=0.1.1-rc.1 <0.1.5-0 || >=0.1.5-rc.1 <0.1.6-0 || >=0.1.7-rc.2 <0.1.8-0 || >=0.2.0-rc.2 <0.2.1-0 || 0.2.1-alpha.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.2-alpha.3 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.5 || >=0.3.0-rc.2 <0.5.0-0'
+// Admission is intentionally wider than the verified list: the current Web development runtime rc.1 is admitted alongside verified rc.2, and later 0.3/0.4 releases are not blocked just because each lacks an individual entry. Strict smoke still covers only rc.2. Keep the upper bound at a prerelease sentinel so the next minor line requires a fresh compatibility decision.
+const EXPECTED_RUNTIME_RANGE = '>=0.1.1-rc.1 <0.1.5-0 || >=0.1.5-rc.1 <0.1.6-0 || >=0.1.7-rc.2 <0.1.8-0 || >=0.2.0-rc.2 <0.2.1-0 || 0.2.1-alpha.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.2-alpha.3 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.5 || >=0.3.0-rc.1 <0.5.0-0'
 const REQUIRED_VERIFIED = ['0.3.0-rc.2', '0.2.2-rc.5', '0.2.2-rc.2', '0.2.2-rc.1', '0.2.2-alpha.3', '0.2.1-rc.2', '0.2.1-rc.1', '0.2.1-alpha.2', '0.2.0-rc.2', '0.1.7-rc.2', '0.1.5-rc.2', '0.1.5-rc.1', '0.1.1-rc.2', '0.1.1-rc.1']
 if (!dshCompatibility || dshCompatibility.runtime !== EXPECTED_RUNTIME_RANGE || !Array.isArray(dshCompatibility.verified)) throw new Error('package.json must declare the verified DSH compatibility range')
 if (packageJson.engines.dsh !== EXPECTED_RUNTIME_RANGE) throw new Error('package.json engines.dsh must match the declared DSH runtime range')
