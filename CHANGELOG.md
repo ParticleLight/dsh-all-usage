@@ -1,5 +1,15 @@
 # Changelog
 
+## 未发布
+
+### 修复
+
+- **价格同步失败不再重写整份目录** —— 仅错误或尝试时间变化时只保存轻量的同步记录，保留已存价格与重试间隔；同步时只有价格内容变化或轻量记录保存失败需要回退，才重写整份目录。
+
+### Fixes
+
+- **Failed price syncs no longer rewrite the full catalog** — error-only or attempt-only updates save a lightweight sync record instead, preserving saved prices and retry cooldowns; during sync the full catalog is rewritten only when prices change or a failed lightweight save needs a full-state fallback.
+
 ## v1.2.7（2026-12-14）
 
 ### 新功能
