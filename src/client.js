@@ -1522,6 +1522,17 @@ window.__ModuleLoader__.load({
       const total = Number(metric.input || 0) + Number(metric.output || 0) + Number(metric.cacheRead || 0) + Number(metric.cacheWrite || 0) + Number(metric.reasoning || 0)
       return Number.isFinite(total) ? total : null
     }
+    /** Tokens for one heatmap cell: a scoped query is already filtered, while snapshot rows carry each workspace's tokens. */
+    function heatmapTokenValues(row, workspaceId, queryScoped) {
+      if (row === null || row === undefined || typeof row !== 'object') return rowTokens(null)
+      if (queryScoped === true || workspaceId === null || workspaceId === undefined) return rowTokens(row)
+      const byWorkspace = Array.isArray(row.byWorkspace) ? row.byWorkspace : []
+      const workspace = byWorkspace.find((entry) => entry !== null && typeof entry === 'object' && entry.workspaceId === workspaceId)
+      return rowTokens(workspace)
+    }
+    function heatmapTokensOf(row, workspaceId, queryScoped) {
+      return processedTokensOf(heatmapTokenValues(row, workspaceId, queryScoped)) || 0
+    }
     /**
      * Whether a per-scope query aggregate may be shown for this range. With no filter
      * applied the host answers the same question twice - once from the per-scope cube,
@@ -1595,12 +1606,14 @@ window.__ModuleLoader__.load({
       }
       return month === 0 ? year + '年1月' : (month + 1) + '月'
     }
-    function levelOf(count) {
-      if (count >= 10) return 4
-      if (count >= 6) return 3
-      if (count >= 3) return 2
-      if (count >= 1) return 1
-      return 0
+    // Four intensities for a day's total processed tokens (input, output,
+    // cache reads/writes and reasoning), independent of the number of turns.
+    function levelOf(tokens) {
+      if (!Number.isFinite(tokens) || tokens <= 0) return 0
+      if (tokens >= 10_000_000) return 4
+      if (tokens >= 1_000_000) return 3
+      if (tokens >= 100_000) return 2
+      return 1
     }
     // One accent colour, four strengths: the mix keeps the ramp readable on the
     // panel's own background in both themes, so only the hue is fixed here.
@@ -2483,9 +2496,10 @@ window.__ModuleLoader__.load({
       const language = normalizeLanguage(props.language) || 'en'
       const day = props.day
       const rows = React.useMemo(() => (day && Array.isArray(day.perWorkspace) ? day.perWorkspace : []).slice().sort((left, right) => right.turns - left.turns), [day])
-      const tokens = day === undefined ? null : rowTokens(day)
-      const tokensText = tokens !== null && tokens.input + tokens.output + tokens.cacheRead > 0
-        ? pickFormat(language, 'Token：输入 {input} · 缓存命中 {cache} · 输出 {output}', 'Tokens: Input {input} · Cache hits {cache} · Output {output}', { input: fmtCompact(tokens.input), cache: fmtCompact(tokens.cacheRead), output: fmtCompact(tokens.output) })
+      const tokens = heatmapTokenValues(day, props.workspaceId, props.queryScoped === true)
+      const dayTotalTokens = processedTokensOf(tokens) || 0
+      const tokensText = dayTotalTokens > 0
+        ? pickFormat(language, '总处理 Token：{total} · 输入 {input} · 缓存命中 {cache} · 输出 {output}', 'Total processed tokens: {total} · Input {input} · Cache hits {cache} · Output {output}', { total: fmtCount(dayTotalTokens, language), input: fmtCompact(tokens.input), cache: fmtCompact(tokens.cacheRead), output: fmtCompact(tokens.output) })
         : ''
       return React.createElement('div', { ref: props.tooltipRef, className: 'uh-tip', style: { left: 0, top: 0, visibility: 'hidden' } },
         React.createElement('div', { className: 'uh-tip-date' }, humanDate(props.date, language)),
@@ -2642,14 +2656,16 @@ window.__ModuleLoader__.load({
       const cellElements = React.useMemo(() => calendar.cells.map((cell, index) => {
         const day = heatmapMap.get(cell.date)
         let count = 0
+        let dayTokens = 0
         if (day !== undefined) {
           if (props.queryUsable === true || selectedWorkspace === null) count = day.turns
           else {
             const workspace = Array.isArray(day.perWorkspace) ? day.perWorkspace.find((entry) => entry.workspaceId === selectedWorkspace) : undefined
             if (workspace !== undefined) count = workspace.turns
           }
+          dayTokens = heatmapTokensOf(day, selectedWorkspace, props.queryUsable === true)
         }
-        const dim = selectedWorkspace !== null && day !== undefined && day.turns > 0 && count === 0
+        const dim = selectedWorkspace !== null && day !== undefined && day.turns > 0 && dayTokens === 0
         // A screen reader gets the same fact the tooltip shows, and the calendar has
         // exactly one tab stop (today, or the newest day with usage).
         const label = heatCellLabel(cell.date, count, language)
@@ -2657,7 +2673,7 @@ window.__ModuleLoader__.load({
         // 376 cells kept animating for 444ms, and every running animation costs a
         // composite/paint while the panel is still loading data. Wrapping the
         // stagger keeps the wave but ends it in ~150ms.
-        const style = { background: cellBg(levelOf(count)), opacity: dim ? 0.22 : 1, animationDelay: ((index % 25) * 6) + 'ms' }
+        const style = { background: cellBg(levelOf(dayTokens)), opacity: dim ? 0.22 : 1, animationDelay: ((index % 25) * 6) + 'ms' }
         // A "today" pulse has to animate box-shadow, which is paint-only: an
         // endless repaint on the open dashboard. The marker is a static ring in
         // CSS (.uh-cell.uh-today), so nothing keeps painting after the wave.
@@ -2720,8 +2736,8 @@ window.__ModuleLoader__.load({
             }, cellElements),
           ),
         ),
-        React.createElement('div', { className: 'uh-note', style: { marginTop: 10 } }, tr('口径：每完成一个回合点亮一次（含子代理会话）；悬停查看按工作区明细，点击工作区可筛选热力图与明细表；键盘可用方向键浏览、回车查看当日明细。日期按本机时区。', 'Methodology: one cell lights up for each completed turn, including subagent sessions. Hover to view workspace details; click a workspace to filter the heatmap and detail tables. Dates and day boundaries follow this machine\'s time zone.')),
-        hoverDate !== null ? uhFixedLayer(React.createElement(MemoUsageHeatmapTooltip, { date: hoverDate, day: hoverDay, language, tooltipRef, workspaceTitles: workspaceLookup.titles, workspaceIndexes: workspaceLookup.indexes, onWorkspaceSelect: selectWorkspace })) : null,
+        React.createElement('div', { className: 'uh-note', style: { marginTop: 10 } }, tr('口径：色阶按当天总处理 Token 数（输入、输出、缓存读写与推理之和）分为四档，用量越多颜色越深；悬停查看按工作区明细，点击工作区可筛选热力图与明细表；键盘可用方向键浏览、回车查看当日明细。日期按本机时区。', 'Methodology: the four heat levels reflect the day\'s total processed tokens (input + output + cache reads/writes + reasoning); more tokens means a stronger colour. Hover to view workspace details; click a workspace to filter the heatmap and detail tables. Dates and day boundaries follow this machine\'s time zone.')),
+        hoverDate !== null ? uhFixedLayer(React.createElement(MemoUsageHeatmapTooltip, { date: hoverDate, day: hoverDay, language, tooltipRef, workspaceTitles: workspaceLookup.titles, workspaceIndexes: workspaceLookup.indexes, onWorkspaceSelect: selectWorkspace, workspaceId: selectedWorkspace, queryScoped: props.queryUsable === true })) : null,
       )
     }
     const MemoUsageHeatmap = React.memo(UsageHeatmap)

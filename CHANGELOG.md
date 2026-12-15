@@ -5,6 +5,7 @@
 ### 改进
 
 - **热力图图例与时间档位收进标题行** —— 颜色图例在左、时间档位在右，工作区标签独占下方空间；窄屏时控件自动换行。
+- **热力图按每天的总处理 Token 数着色** —— 不再按回合数分档；用量达到 1、10 万、100 万、1,000 万 Token 时颜色逐档加深，悬停可查看当天精确总量。
 
 ### 修复
 
@@ -13,6 +14,7 @@
 ### Improvements
 
 - **Heatmap legend and time spans move into the title row** — the color legend sits on the left and the time spans on the right, leaving the space below to workspace labels; controls wrap on narrow screens.
+- **The heatmap shades each day by its total processed tokens** — turns no longer determine the shade. Colors deepen at 1, 100k, 1M and 10M tokens; hover to see the exact daily total.
 
 ### Fixes
 
