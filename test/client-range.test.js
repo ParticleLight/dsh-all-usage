@@ -802,33 +802,33 @@ test('heatmap levels start at the documented daily processed-token thresholds', 
   assert.equal(levelOf(NaN), 0)
   assert.equal(levelOf(Infinity), 0)
   // Each threshold is inclusive; one token below stays in the previous level.
-  assert.deepEqual([1, 99999, 100000, 999999, 1000000, 9999999, 10000000, 1000000000].map(levelOf), [1, 1, 2, 2, 3, 3, 4, 4])
+  assert.deepEqual([1, 999999, 1000000, 9999999, 10000000, 99999999, 100000000, 10000000000].map(levelOf), [1, 1, 2, 2, 3, 3, 4, 4])
 })
 
 test('heatmap shading uses total processed tokens for the selected scope, never turns or partial token kinds', () => {
-  const values = { input: 10, output: 20, cacheRead: 300000, cacheWrite: 4000000, reasoning: 5000000 }
+  const values = { input: 100, output: 200, cacheRead: 3000000, cacheWrite: 40000000, reasoning: 50000000 }
   const row = {
     date: '2026-12-15', turns: 1, tokens: { ...values },
     byWorkspace: [
-      { workspaceId: 'ws-a', input: 10, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 },
+      { workspaceId: 'ws-a', input: 100, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 },
       { workspaceId: 'ws-b', ...values },
     ],
   }
   // Snapshot fallback: unfiltered rows use the day total; a workspace uses its own projection.
   assert.deepEqual(plain(heatmapTokenValues(row, null, false)), values)
-  assert.equal(heatmapTokensOf(row, null, false), 9300030)
-  assert.equal(heatmapTokensOf(row, 'ws-a', false), 10)
-  assert.equal(heatmapTokensOf(row, 'ws-b', false), 9300030)
+  assert.equal(heatmapTokensOf(row, null, false), 93000300)
+  assert.equal(heatmapTokensOf(row, 'ws-a', false), 100)
+  assert.equal(heatmapTokensOf(row, 'ws-b', false), 93000300)
   assert.equal(heatmapTokensOf(row, 'ws-absent', false), 0)
   // Scoped query: its row tokens already describe the selected workspace or filters.
-  const scoped = { date: row.date, turns: 9999, tokens: { input: 10, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 } }
-  assert.equal(heatmapTokensOf(scoped, 'ws-a', true), 10)
+  const scoped = { date: row.date, turns: 9999, tokens: { input: 100, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 } }
+  assert.equal(heatmapTokensOf(scoped, 'ws-a', true), 100)
   assert.equal(levelOf(heatmapTokensOf(scoped, 'ws-a', true)), 1)
   // Changing turns alone, or only the kinds omitted by the old tooltip, cannot change the shade.
   assert.equal(levelOf(heatmapTokensOf(row, null, false)), 3)
   assert.equal(levelOf(heatmapTokensOf({ ...row, turns: 9999 }, null, false)), 3)
-  assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 1, tokens: { reasoning: 100000 } }, null, false)), 2)
-  assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 100, tokens: { cacheWrite: 10000000 } }, null, false)), 4)
+  assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 1, tokens: { reasoning: 1000000 } }, null, false)), 2)
+  assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 100, tokens: { cacheWrite: 100000000 } }, null, false)), 4)
   assert.equal(heatmapTokensOf(undefined, null, false), 0)
   assert.deepEqual(plain(heatmapTokenValues({ tokens: { input: NaN, output: '10' } }, null, false)), { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 })
 })

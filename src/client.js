@@ -1608,11 +1608,12 @@ window.__ModuleLoader__.load({
     }
     // Four intensities for a day's total processed tokens (input, output,
     // cache reads/writes and reasoning), independent of the number of turns.
+    // Start at any positive usage, then deepen at 1M, 10M and 100M tokens.
     function levelOf(tokens) {
       if (!Number.isFinite(tokens) || tokens <= 0) return 0
-      if (tokens >= 10_000_000) return 4
-      if (tokens >= 1_000_000) return 3
-      if (tokens >= 100_000) return 2
+      if (tokens >= 100_000_000) return 4
+      if (tokens >= 10_000_000) return 3
+      if (tokens >= 1_000_000) return 2
       return 1
     }
     // One accent colour, four strengths: the mix keeps the ramp readable on the
