@@ -2,9 +2,17 @@
 
 ## 未发布
 
+### 改进
+
+- **热力图图例与时间档位收进标题行** —— 颜色图例在左、时间档位在右，工作区标签独占下方空间；窄屏时控件自动换行。
+
 ### 修复
 
 - **价格同步失败不再重写整份目录** —— 仅错误或尝试时间变化时只保存轻量的同步记录，保留已存价格与重试间隔；同步时只有价格内容变化或轻量记录保存失败需要回退，才重写整份目录。
+
+### Improvements
+
+- **Heatmap legend and time spans move into the title row** — the color legend sits on the left and the time spans on the right, leaving the space below to workspace labels; controls wrap on narrow screens.
 
 ### Fixes
 

@@ -2682,13 +2682,14 @@ window.__ModuleLoader__.load({
       }), [calendar.cells, heatmapMap, props.queryUsable, props.todayKey, selectedWorkspace, activateCell, moveTooltip, clearHover, focusCell, onCellKeyDown, tabbableDate, cellTotal, language])
       const hoverDay = hoverDate === null ? undefined : heatmapMap.get(hoverDate)
       return React.createElement('div', { className: 'uh-panel' },
-        React.createElement('div', { className: 'uh-section-title' }, React.createElement(LineIcon, { name: 'calendar', size: 16 }), tr('使用热力图', 'Usage Heatmap')),
-        React.createElement('div', { className: 'uh-hm-head' },
-          React.createElement('div', { className: 'uh-chips' }, workspaces.map((workspace, index) => React.createElement('button', { key: workspace.id, className: 'uh-chip' + (selectedWorkspace === workspace.id ? ' uh-on' : ''), onClick: () => selectWorkspace(workspace.id), title: workspace.path || (workspace.retiredBucket === true ? tr('已删除', 'Deleted') : '') },
-            React.createElement('span', { className: 'uh-dot', style: { background: wsColor(index) } }),
-            React.createElement('span', { className: 'uh-chip-title' }, workspaceLookup.titles.get(workspace.id)),
-          ))),
+        React.createElement('div', { className: 'uh-hm-topbar' },
+          React.createElement('div', { className: 'uh-section-title' }, React.createElement(LineIcon, { name: 'calendar', size: 16 }), tr('使用热力图', 'Usage Heatmap')),
           React.createElement('div', { className: 'uh-hm-tools' },
+            React.createElement('div', { className: 'uh-legend', 'aria-hidden': true },
+              React.createElement('span', {}, tr('少', 'Less')),
+              [0, 1, 2, 3, 4].map((level) => React.createElement('span', { key: level, className: 'uh-cell', style: { background: cellBg(level) } })),
+              React.createElement('span', {}, tr('多', 'More')),
+            ),
             React.createElement('div', { className: 'uh-range uh-heatmap-spans', role: 'group', 'aria-label': tr('热力图范围', 'Heatmap span') },
               HEATMAP_SPAN_KEYS.map((key) => React.createElement('button', {
                 key,
@@ -2699,12 +2700,13 @@ window.__ModuleLoader__.load({
                 onClick: () => { if (typeof props.onSpanChange === 'function') props.onSpanChange(key) },
               }, key === '30d' ? tr('30 天', '30 days') : key === '90d' ? tr('90 天', '90 days') : tr('12 个月', '12 months'))),
             ),
-            React.createElement('div', { className: 'uh-legend', 'aria-hidden': true },
-              React.createElement('span', {}, tr('少', 'Less')),
-              [0, 1, 2, 3, 4].map((level) => React.createElement('span', { key: level, className: 'uh-cell', style: { background: cellBg(level) } })),
-              React.createElement('span', {}, tr('多', 'More')),
-            ),
           ),
+        ),
+        React.createElement('div', { className: 'uh-hm-head' },
+          React.createElement('div', { className: 'uh-chips' }, workspaces.map((workspace, index) => React.createElement('button', { key: workspace.id, className: 'uh-chip' + (selectedWorkspace === workspace.id ? ' uh-on' : ''), onClick: () => selectWorkspace(workspace.id), title: workspace.path || (workspace.retiredBucket === true ? tr('已删除', 'Deleted') : '') },
+            React.createElement('span', { className: 'uh-dot', style: { background: wsColor(index) } }),
+            React.createElement('span', { className: 'uh-chip-title' }, workspaceLookup.titles.get(workspace.id)),
+          ))),
         ),
         React.createElement('div', { className: 'uh-hm-scroll' },
           React.createElement('div', { className: 'uh-months', style: monthsStyle }, calendar.months.map((month, index) => React.createElement('span', { key: index, style: { left: month.left } }, month.text))),
@@ -3368,9 +3370,11 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-wsbar-title { font-size:12px; color:var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; }
 .uh-wsbar-num { font-size:11px; font-variant-numeric:tabular-nums; color:var(--dsw-alias-label-secondary); flex:none; }
 .uh-panel { background:var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); border-radius:12px; padding:14px; }
+.uh-hm-topbar { display:flex; align-items:center; justify-content:space-between; gap:10px 12px; flex-wrap:wrap; margin-bottom:10px; }
+.uh-hm-topbar .uh-section-title { margin-bottom:0; }
 .uh-hm-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
 .uh-chips { display:flex; flex-wrap:wrap; gap:6px; }
-.uh-hm-tools { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.uh-hm-tools { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; max-width:100%; margin-left:auto; }
 .uh-heatmap-spans button { white-space:nowrap; }
 .uh-chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--dsw-alias-border-l2); background:transparent; color:var(--dsw-alias-label-primary); border-radius:999px; padding:2px 10px; font-size:11px; cursor:pointer; font-family:inherit; max-width:190px; transition:border-color .15s ease, background-color .15s ease, color .15s ease, transform .1s ease; }
 .uh-chip .uh-chip-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -3470,7 +3474,7 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-card-value { font-size:23px; font-weight:700; letter-spacing:0; }
 .uh-card-sub { font-size:11px; line-height:1.25; }
 .uh-panel { padding:16px; border:0; border-radius:18px; background:var(--dsw-alias-bg-layer-1); box-shadow:0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.04); }
-.uh-hm-head { margin-bottom:12px; }
+.uh-hm-topbar, .uh-hm-head { margin-bottom:12px; }
 .uh-chip { border:0; border-radius:14px; padding:5px 10px; background:color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); }
 .uh-chip.uh-on { border:0; background:color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); color:var(--dsw-alias-brand-primary); }
 .uh-hrow, .uh-row, .uh-model-hrow, .uh-model-row { border-radius:10px; }
