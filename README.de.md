@@ -299,9 +299,15 @@ npm run check:pack
 
 ## Status und Updates
 
-Die neueste veröffentlichte Version ist `v1.2.7` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.7) | npm: `npm i dsh-all-usage@1.2.6`). Die vollständige Entwicklungs- und Versionshistorie steht in [CHANGELOG.md](CHANGELOG.md).
+Die neueste veröffentlichte Version ist `v1.2.8` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8) | npm: `npm i dsh-all-usage@1.2.8`). Die vollständige Entwicklungs- und Versionshistorie steht in [CHANGELOG.md](CHANGELOG.md).
 
-### Zuletzt veröffentlicht: v1.2.7
+### Zuletzt veröffentlicht: v1.2.8
+
+- **Keine Doppelzählung bei Verzweigungen**: Abgezweigte Sitzungen und Unteragenten mit übernommenem Verlauf zählen nur ihren eigenen Verbrauch. Ein erneuter Scan korrigiert ältere Einträge, sofern die ursprünglichen Protokolle vorliegen.
+- **Heatmap nach täglicher Token-Summe**: Die Farbe zeigt den Tagesverbrauch. Legende und Zeitraum stehen in der Kopfzeile, der genaue Wert erscheint beim Überfahren mit der Maus.
+- **Weniger Schreibzugriffe beim Preisabgleich**: Bei Fehlern oder unveränderten Preisen wird nicht mehr der gesamte Katalog neu geschrieben. Getestet mit DSH `0.3.0-rc.4`.
+
+### v1.2.7
 
 - **Neues Sitzungs-Nutzungspanel**: Gesamttoken, Cache-Trefferquote und Modellnutzung der aktuellen Sitzung anzeigen. Beim Überfahren oder Fokussieren des Verteilungsbalkens erscheint die Aufschlüsselung; Modellnamen haben Markensymbole, standardmäßig werden die drei meistgenutzten angezeigt, der Rest ist aufklappbar.
 - **Cache-Trefferquote und relative Nutzung pro Modell**: Die Trefferquote steht neben der Tokenzahl; die grüne Linie darunter nutzt das meistgenutzte Modell der Sitzung als volle Skala und zeigt den relativen Umfang.

@@ -299,9 +299,15 @@ npm run check:pack
 
 ## Status and Updates
 
-The latest published release is `v1.2.7` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.7) | npm: `npm i dsh-all-usage@1.2.6`). See [CHANGELOG.md](CHANGELOG.md) for the complete development and release history.
+The latest published release is `v1.2.8` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8) | npm: `npm i dsh-all-usage@1.2.8`). See [CHANGELOG.md](CHANGELOG.md) for the complete development and release history.
 
-### Latest published: v1.2.7
+### Latest published: v1.2.8
+
+- **No double-counting in forks**: forks and subagents with inherited history count only new usage. Rescanning corrects older records when their source logs are available.
+- **Daily token heatmap**: colors reflect total tokens per day. The legend and time ranges move to the header; hover for exact counts.
+- **Fewer price sync writes**: failed syncs and unchanged prices no longer cause full catalog rewrites. Tested with DSH `0.3.0-rc.4`.
+
+### v1.2.7
 
 - **New session usage panel**: see the current session's total tokens, cache hit rate, and usage by model. Hover or focus the token bar for a category breakdown; models have brand icons, with the top three shown by default and the rest expandable.
 - **Per-model cache hit rate and relative usage**: each model shows its hit rate beside its token count, with a green usage line below sized against the session's highest-usage model.

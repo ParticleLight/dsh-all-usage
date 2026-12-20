@@ -299,9 +299,15 @@ npm run check:pack
 
 ## Status e atualizações
 
-A versão publicada mais recente é `v1.2.7` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.7) | npm: `npm i dsh-all-usage@1.2.6`). Veja [CHANGELOG.md](CHANGELOG.md) para o histórico completo de desenvolvimento e versões.
+A versão publicada mais recente é `v1.2.8` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8) | npm: `npm i dsh-all-usage@1.2.8`). Veja [CHANGELOG.md](CHANGELOG.md) para o histórico completo de desenvolvimento e versões.
 
-### Última publicação: v1.2.7
+### Última publicação: v1.2.8
+
+- **Sem contagem dupla nas bifurcações**: sessões derivadas e subagentes com histórico herdado contam apenas o próprio uso. Uma nova varredura corrige os registros antigos quando os logs de origem ainda existem.
+- **Mapa de calor por total diário de tokens**: a cor indica o uso do dia. A legenda e os períodos passam para o cabeçalho; passe o cursor para ver o valor exato.
+- **Menos gravações ao sincronizar preços**: evita regravar o catálogo inteiro em caso de falha ou de preços inalterados. Testado com DSH `0.3.0-rc.4`.
+
+### v1.2.7
 
 - **Novo painel de uso da sessão**: veja os tokens totais, a taxa de acerto de cache e o uso por modelo da sessão atual. Ao passar o cursor ou focar a barra de distribuição, o detalhamento aparece; os modelos têm ícones de marca, os três mais usados aparecem por padrão e os demais podem ser expandidos.
 - **Taxa de acerto de cache e uso relativo por modelo**: a taxa fica ao lado da contagem de tokens e a linha verde abaixo usa como referência o modelo mais usado da sessão, com comprimento proporcional ao uso.

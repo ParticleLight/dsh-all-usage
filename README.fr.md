@@ -299,9 +299,15 @@ npm run check:pack
 
 ## État et mises à jour
 
-La dernière version publiée est `v1.2.7` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.7) | npm : `npm i dsh-all-usage@1.2.6`). Voir [CHANGELOG.md](CHANGELOG.md) pour l'historique complet du développement et des versions.
+La dernière version publiée est `v1.2.8` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8) | npm : `npm i dsh-all-usage@1.2.8`). Voir [CHANGELOG.md](CHANGELOG.md) pour l'historique complet du développement et des versions.
 
-### Dernière version publiée : v1.2.7
+### Dernière version publiée : v1.2.8
+
+- **Fin du double comptage dans les sessions dérivées** : les sessions et sous-agents qui héritent d’un historique ne comptent que leur propre consommation. Une nouvelle analyse corrige les données antérieures si les journaux sources existent encore.
+- **Carte thermique par nombre quotidien de tokens** : la couleur indique le total du jour. La légende et les périodes passent dans l’en-tête ; survolez une case pour voir le total exact.
+- **Moins d’écritures lors de la synchronisation des prix** : le catalogue complet n’est plus systématiquement réécrit en cas d’échec ou de prix inchangés. Testé avec DSH `0.3.0-rc.4`.
+
+### v1.2.7
 
 - **Nouveau panneau d’utilisation de la session** : consultez les tokens totaux, le taux de succès du cache et l’utilisation par modèle de la session en cours. Survolez ou focalisez la barre de répartition pour le détail ; les modèles ont des icônes de marque, les trois plus utilisés s’affichent par défaut et les autres se déploient.
 - **Taux de succès du cache et utilisation relative par modèle** : le taux est placé à côté du nombre de tokens et la ligne verte en dessous prend le modèle le plus utilisé de la session comme référence pleine, proportionnellement à son utilisation.

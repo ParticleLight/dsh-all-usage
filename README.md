@@ -298,9 +298,15 @@ npm run check:pack
 
 ## 状态与更新
 
-当前最新发布版本为 `v1.2.7`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.7)｜npm：`npm i dsh-all-usage@1.2.6`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前最新发布版本为 `v1.2.8`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8)｜npm：`npm i dsh-all-usage@1.2.8`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-### 最近发布：v1.2.7
+### 最近发布：v1.2.8
+
+- **修复分叉重复计量**：分叉会话和继承历史的子代理只统计自身新增用量。重新扫描会纠正仍有源日志的旧记录。
+- **热力图改按每日 Token 总量着色**：图例和时间档位移到标题行，悬停可查看精确用量。
+- **减少价格同步写入**：同步失败或价格不变时避免重写整份目录。已验证 DSH `0.3.0-rc.4`。
+
+### v1.2.7
 
 - **新增会话用量面板**：查看当前会话的总 Token、缓存命中率和各模型用量；悬停或聚焦分布条可查看各类占比，模型带品牌图标并默认展示用量最高的 3 个，其余可展开。
 - **每个模型显示缓存命中率和相对用量**：命中率与 Token 并列显示，下方绿色用量线以本会话用量最高的模型为满线，其余按用量比例缩短。

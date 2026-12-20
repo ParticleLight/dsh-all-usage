@@ -1,24 +1,28 @@
 # Changelog
 
-## 未发布
+## v1.2.8（2026-12-21）
 
 ### 改进
 
 - **热力图图例与时间档位收进标题行** —— 颜色图例在左、时间档位在右，工作区标签独占下方空间；窄屏时控件自动换行。
 - **热力图按每天的总处理 Token 数着色** —— 不再按回合数分档；用量达到 1、100 万、1,000 万、1 亿 Token 时颜色逐档加深，悬停可查看当天精确总量。
+- **支持 DSH 0.3.0-rc.4** —— 已验证会话用量统计、分叉会话和账本保存，仍不限制 DSH 版本。
 
 ### 修复
 
 - **价格同步失败不再重写整份目录** —— 仅错误或尝试时间变化时只保存轻量的同步记录，保留已存价格与重试间隔；同步时只有价格内容变化或轻量记录保存失败需要回退，才重写整份目录。
+- **分叉会话不再重复计入父会话的用量** —— 分叉会话和继承历史的子代理只统计自身新增的 Token、调用、回合和费用。重新扫描时会纠正仍可读取源日志的旧记录。
 
 ### Improvements
 
 - **Heatmap legend and time spans move into the title row** — the color legend sits on the left and the time spans on the right, leaving the space below to workspace labels; controls wrap on narrow screens.
 - **The heatmap shades each day by its total processed tokens** — turns no longer determine the shade. Colors deepen at 1, 1M, 10M and 100M tokens; hover to see the exact daily total.
+- **Support for DSH 0.3.0-rc.4** — verified session usage, forks and ledger persistence without adding a DSH version restriction.
 
 ### Fixes
 
 - **Failed price syncs no longer rewrite the full catalog** — error-only or attempt-only updates save a lightweight sync record instead, preserving saved prices and retry cooldowns; during sync the full catalog is rewritten only when prices change or a failed lightweight save needs a full-state fallback.
+- **Forked sessions no longer double-count parent usage** — forks and subagents that inherit history count only their own tokens, calls, turns and costs. A rescan corrects existing records when the source logs are still available.
 
 ## v1.2.7（2026-12-14）
 
