@@ -42,9 +42,12 @@ const RUNTIME_PROFILES = {
   // 0.2.2-rc.2 keeps that Cordis line and the abstract settings seam.
   '0.2.2-rc.2': { cordis: '4.1.0', loader: '1.1.0', timer: '1.2.0', settings: null, ledgerLayout: 'per-record' },
   '0.2.2-rc.5': { cordis: '4.1.0', loader: '1.1.0', timer: '1.2.0', settings: null, ledgerLayout: 'per-record' },
-  // 0.3.0-rc.2 splits Session into library/store/data provider plugins and
+  // 0.3.0 splits Session into library/store/data provider plugins and
   // moves session queries onto the projection registry.
+  '0.3.0-rc.1': { cordis: '4.2.0', loader: '1.2.0', timer: '1.3.0', settings: null, ledgerLayout: 'per-record', splitSessionServices: true },
   '0.3.0-rc.2': { cordis: '4.2.0', loader: '1.2.0', timer: '1.3.0', settings: null, ledgerLayout: 'per-record', splitSessionServices: true },
+  '0.3.0-rc.3': { cordis: '4.2.1', loader: '1.2.1', timer: '1.3.1', settings: null, ledgerLayout: 'per-record', splitSessionServices: true },
+  '0.3.0-rc.4': { cordis: '4.2.1', loader: '1.2.1', timer: '1.3.1', settings: null, ledgerLayout: 'per-record', splitSessionServices: true },
 }
 // DSH 0.1.5 replaced the whole-unit JSON store with a per-record one: a legacy
 // runtime keeps one document per shard table (<storages>/all_usage_ledger_NN.json,
@@ -328,6 +331,7 @@ async function runRuntimeSmoke(runtime) {
     session.append('assistant/message', {
       turn: 1,
       step: 1,
+      stream: [],
       message: { id: 'runtime-smoke-message', role: 'assistant', source: { kind: 'model', provider: 'deepseek', model: 'deepseek-chat' }, content: [{ type: 'text', text: 'runtime smoke' }] },
       usage: { inputTokens: 12, outputTokens: 18, cacheReadTokens: 4, cacheWriteTokens: 2, reasoningTokens: 2 },
     }, { surfaceOp: 'append' })
@@ -369,6 +373,40 @@ async function runRuntimeSmoke(runtime) {
     assert.equal(typeof ledgerRow.usage[0].identityRef, 'number', 'each usage item must reference the shared identity')
     assert.equal(ledgerRow.usage[0].identity, undefined, 'the inline identity must not be written twice')
 
+    if (runtime.splitSessionServices) {
+      // A real fork copies the parent chunk, settlement and turn. The child
+      // must persist its own rows only, with their original absolute sequences.
+      const childData = await session.readonlyView().fork('runtime-smoke-fork', { at: ledgerRow.lastSeq, meta: {} })
+      try {
+        const child = sessions.prepare(childData, { mode: 'create' })
+        await childData.flush()
+        const leave = sessions.enter(child)
+        try {
+          sessions.announce(child)
+          await workspace.attachSession(child.id)
+          assert.equal(child.inheritedEventCount, 4)
+          child.append('request/context', { provider: 'deepseek', model: 'deepseek-chat' })
+          child.append('assistant/message', {
+            turn: 2, step: 1, stream: [],
+            message: { id: 'fork-message', role: 'assistant', source: { kind: 'model', provider: 'deepseek', model: 'deepseek-chat' }, content: [{ type: 'text', text: 'fork' }] },
+            usage: { inputTokens: 7, outputTokens: 3 },
+          }, { surfaceOp: 'append' })
+          child.append('turn/end', { turn: 2, reason: { kind: 'completed' } })
+          assert.equal(await sessions.flush(child), true)
+          const childRow = await waitForLedgerRecord(scratch, child.id, ledgerLayout)
+          assert.ok(childRow)
+          assert.equal(childRow.inheritedEventCount, 4)
+          assert.deepEqual(childRow.usage.map(row => row.turn), [2])
+          assert.deepEqual(childRow.turns.map(row => row.turn), [2])
+          assert.equal(childRow.lastSeq, readSessionEvents(child).at(-1).seq)
+          const afterFork = await waitForSnapshot(webServer, body => body.totals.input === 19)
+          assert.equal(afterFork.body.totals.input, 19)
+          assert.equal(afterFork.body.totals.output, 21)
+          assert.equal(afterFork.body.totals.turns, 2)
+        } finally { leave() }
+      } finally { await childData.close() }
+    }
+
     const prefixesBeforeDispose = webServer.prefixes.size
     assert.ok(prefixesBeforeDispose >= 1)
     await root.loader.remove(allUsageId)
@@ -407,7 +445,10 @@ test('each runtime profile declares its ledger layout', () => {
   assert.equal(ledgerLayoutOf('0.2.2-alpha.3'), PER_RECORD_LAYOUT)
   assert.equal(ledgerLayoutOf('0.2.2-rc.1'), PER_RECORD_LAYOUT)
   assert.equal(ledgerLayoutOf('0.2.2-rc.2'), PER_RECORD_LAYOUT)
+  assert.equal(ledgerLayoutOf('0.3.0-rc.1'), PER_RECORD_LAYOUT)
   assert.equal(ledgerLayoutOf('0.3.0-rc.2'), PER_RECORD_LAYOUT)
+  assert.equal(ledgerLayoutOf('0.3.0-rc.3'), PER_RECORD_LAYOUT)
+  assert.equal(ledgerLayoutOf('0.3.0-rc.4'), PER_RECORD_LAYOUT)
   // A version outside the profile table follows the current layout.
   assert.equal(ledgerLayoutOf('9.9.9-rc.1'), PER_RECORD_LAYOUT)
 })

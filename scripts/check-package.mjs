@@ -7,11 +7,11 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const dshCompatibility = packageJson.dsh && packageJson.dsh.compatibility
 if (!packageJson.engines || packageJson.engines.node !== '>=22 <25') throw new Error('package.json must declare Node.js engines >=22 <25')
-// DSH admission is intentionally unrestricted: omit engines.dsh and DSH peer requirements so the host applies its default admission instead of rejecting a usable runtime by version range. Keep the verified list as test evidence only, not as an installation constraint. Strict smoke still covers only rc.2.
+// Keep tested runtimes as evidence, not installation constraints.
 if (Object.hasOwn(packageJson.engines, 'dsh')) throw new Error('package.json must not declare engines.dsh')
 const dshPeers = Object.keys(packageJson.peerDependencies ?? {}).filter((name) => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'))
 if (dshPeers.length > 0) throw new Error('package.json must not declare DSH peer compatibility requirements: ' + dshPeers.join(', '))
-const REQUIRED_VERIFIED = ['0.3.0-rc.2', '0.2.2-rc.5', '0.2.2-rc.2', '0.2.2-rc.1', '0.2.2-alpha.3', '0.2.1-rc.2', '0.2.1-rc.1', '0.2.1-alpha.2', '0.2.0-rc.2', '0.1.7-rc.2', '0.1.5-rc.2', '0.1.5-rc.1', '0.1.1-rc.2', '0.1.1-rc.1']
+const REQUIRED_VERIFIED = ['0.3.0-rc.4', '0.3.0-rc.2', '0.2.2-rc.5', '0.2.2-rc.2', '0.2.2-rc.1', '0.2.2-alpha.3', '0.2.1-rc.2', '0.2.1-rc.1', '0.2.1-alpha.2', '0.2.0-rc.2', '0.1.7-rc.2', '0.1.5-rc.2', '0.1.5-rc.1', '0.1.1-rc.2', '0.1.1-rc.1']
 if (!dshCompatibility || Object.hasOwn(dshCompatibility, 'runtime') || !Array.isArray(dshCompatibility.verified)) throw new Error('package.json must keep verified DSH test records without a runtime constraint')
 const missingVerified = REQUIRED_VERIFIED.filter((version) => !dshCompatibility.verified.includes(version))
 if (missingVerified.length > 0) throw new Error('package.json must list these verified DSH runtimes: ' + missingVerified.join(', '))

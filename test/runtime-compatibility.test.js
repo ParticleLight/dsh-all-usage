@@ -12,6 +12,7 @@ test('runtime admission leaves DSH version constraints absent', () => {
   const dshPeers = Object.keys(packageJson.peerDependencies ?? {}).filter((name) => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'))
   assert.deepEqual(dshPeers, [])
   assert.ok(Array.isArray(packageJson.dsh.compatibility.verified))
+  assert.ok(packageJson.dsh.compatibility.verified.includes('0.3.0-rc.4'))
   assert.ok(packageJson.dsh.compatibility.verified.includes('0.3.0-rc.2'))
 })
 

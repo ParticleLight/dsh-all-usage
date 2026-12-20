@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-14%20verified-4D6BFE)](#kompatibilität-und-bekannte-einschränkungen)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#kompatibilität-und-bekannte-einschränkungen)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ Dies ist ein Standard-Plugin-Paket der DSH-Community mit `dsh.bundle`-Manifest u
 
 | DSH-Runtime | Node.js-Unterstützung | Echter Cordis-Smoke | Ergebnis |
 | --- | --- | --- | --- |
+| `0.3.0-rc.4` | `^24.22.3` | Bestanden (strikter echter Cordis-Smoke lokal auf Node 24.22.3; Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1; echte Aufnahme über Connection) | Getestet und verifiziert (nur genau diese Version; es wird keine Laufzeit-Zulassungsschranke gesetzt) |
 | `0.3.0-rc.2` | `>=22 <25` | Bestanden (strikter echter Cordis-Smoke lokal auf Node 24; Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0; echte Aufnahme über Connection) | Getestet und verifiziert (nur genau diese Version; es wird keine Laufzeit-Zulassungsschranke gesetzt) |
 | `0.2.2-rc.5` | `>=22 <25` | Bestanden (lokale Tests mit echten Sockets und strikter Cordis-Smoke) | Getestet und verifiziert (nur genau diese Version) |
 | `0.2.2-rc.2` | `>=22 <25` | Bestanden (strikter echter Cordis-Smoke lokal auf Node 24 verifiziert; stabile Cordis 4.1.0 / loader 1.1.0 / timer 1.2.0) | Getestet und verifiziert (nur genau dieses rc; die CI meldet SKIPPED, weil Upstream `dsh-invariants@0.2.2-rc.2` nie veröffentlicht hat) |

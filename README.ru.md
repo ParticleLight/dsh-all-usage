@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-14%20verified-4D6BFE)](#совместимость-и-известные-ограничения)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#совместимость-и-известные-ограничения)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ dsh plugin --profile web add github:ParticleLight/dsh-all-usage
 
 | Runtime DSH | Поддержка Node.js | Реальный smoke Cordis | Вывод |
 | --- | --- | --- | --- |
+| `0.3.0-rc.4` | `^24.22.3` | Пройден (строгий smoke реального Cordis локально на Node 24.22.3; Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1; реальный допуск через Connection) | Протестирована и проверена (только эта точная версия; ограничение допуска по версии среды выполнения не устанавливается) |
 | `0.3.0-rc.2` | `>=22 <25` | Пройден (строгий smoke реального Cordis локально на Node 24; Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0; реальный допуск через Connection) | Протестирована и проверена (только эта точная версия; ограничение допуска по версии среды выполнения не устанавливается) |
 | `0.2.2-rc.5` | `>=22 <25` | Пройден (локальные проверки через реальные сокеты и строгий smoke Cordis) | Протестирован и проверен (только эта точная версия) |
 | `0.2.2-rc.2` | `>=22 <25` | Пройден (строгий реальный smoke Cordis проверен локально на Node 24; стабильные Cordis 4.1.0 / loader 1.1.0 / timer 1.2.0) | Протестирован и проверен (только эта самая rc; CI сообщает SKIPPED, потому что upstream так и не опубликовал `dsh-invariants@0.2.2-rc.2`) |

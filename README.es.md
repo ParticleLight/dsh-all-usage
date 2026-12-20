@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-14%20verified-4D6BFE)](#compatibilidad-y-limitaciones-conocidas)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#compatibilidad-y-limitaciones-conocidas)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ Este es un paquete de plugin comunitario de DSH estándar, con un manifiesto `ds
 
 | Runtime de DSH | Compatibilidad con Node.js | Prueba de humo real de Cordis | Conclusión |
 | --- | --- | --- | --- |
+| `0.3.0-rc.4` | `^24.22.3` | Superado (smoke estricto de Cordis real localmente en Node 24.22.3; Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1; admisión real de Connection) | Probado y verificado (solo esta versión exacta; no se establece una restricción de versión en tiempo de ejecución) |
 | `0.3.0-rc.2` | `>=22 <25` | Superado (smoke estricto de Cordis real localmente en Node 24; Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0; admisión real de Connection) | Probado y verificado (solo esta versión exacta; no se establece una restricción de versión en tiempo de ejecución) |
 | `0.2.2-rc.5` | `>=22 <25` | Superado (pruebas locales con sockets reales y smoke estricto de Cordis) | Probado y verificado (solo esta versión exacta) |
 | `0.2.2-rc.2` | `>=22 <25` | Superada (prueba de humo real de Cordis estricta verificada localmente en Node 24; Cordis estable 4.1.0 / loader 1.1.0 / timer 1.2.0) | Probada y verificada (solo esta rc exacta; la CI informa SKIPPED porque upstream nunca publicó `dsh-invariants@0.2.2-rc.2`) |

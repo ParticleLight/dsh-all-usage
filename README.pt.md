@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-14%20verified-4D6BFE)](#compatibilidade-e-limitações-conhecidas)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#compatibilidade-e-limitações-conhecidas)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ Este é um pacote de plugin da comunidade DSH padrão, com um manifesto `dsh.bun
 
 | Runtime do DSH | Suporte a Node.js | Smoke real do Cordis | Conclusão |
 | --- | --- | --- | --- |
+| `0.3.0-rc.4` | `^24.22.3` | Aprovado (smoke estrito do Cordis real localmente no Node 24.22.3; Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1; admissão real via Connection) | Testado e verificado (somente esta versão exata; nenhuma restrição de versão em tempo de execução é definida) |
 | `0.3.0-rc.2` | `>=22 <25` | Aprovado (smoke estrito do Cordis real localmente no Node 24; Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0; admissão real via Connection) | Testado e verificado (somente esta versão exata; nenhuma restrição de versão em tempo de execução é definida) |
 | `0.2.2-rc.5` | `>=22 <25` | Aprovado (testes locais com sockets reais e smoke estrito do Cordis) | Testado e verificado (somente esta versão exata) |
 | `0.2.2-rc.2` | `>=22 <25` | Aprovado (smoke real e estrito do Cordis verificado localmente no Node 24; Cordis estável 4.1.0 / loader 1.1.0 / timer 1.2.0) | Testado e verificado (somente esta rc exata; o CI reporta SKIPPED porque o upstream nunca publicou `dsh-invariants@0.2.2-rc.2`) |

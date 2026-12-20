@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-14%20verified-4D6BFE)](#互換性と既知の制限)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#互換性と既知の制限)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ dsh plugin --profile web add github:ParticleLight/dsh-all-usage
 
 | DSH ランタイム | Node.js 対応 | 実際の Cordis smoke | 結論 |
 | --- | --- | --- | --- |
+| `0.3.0-rc.4` | `^24.22.3` | 合格（ローカルの Node 24.22.3 で厳格な実 Cordis smoke、Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1、実 Connection 層のアクセス許可を確認） | 実測済みかつ検証済み（この正確なバージョンのみ。実行時の許可範囲は設定しません） |
 | `0.3.0-rc.2` | `>=22 <25` | 合格（ローカルの Node 24 で厳格な実 Cordis smoke、Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0、実 Connection 層のアクセス許可を確認） | 実測済みかつ検証済み（この正確なバージョンのみ。実行時の許可範囲は設定しません） |
 | `0.2.2-rc.5` | `>=22 <25` | 合格（ローカルの実ソケット検証と厳格な Cordis smoke） | 実測済みかつ検証済み（この正確なバージョンのみ） |
 | `0.2.2-rc.2` | `>=22 <25` | 合格（Node 24 で厳格な実 Cordis smoke をローカル検証済み。安定版 Cordis 4.1.0 / loader 1.1.0 / timer 1.2.0） | 実測済みかつ検証済み（この rc のみ。上流が `dsh-invariants@0.2.2-rc.2` を公開していないため CI は SKIPPED と報告） |

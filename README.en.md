@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-14%20verified-4D6BFE)](#compatibility-and-known-limitations)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#compatibility-and-known-limitations)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ This is a standard DSH community plugin package with a `dsh.bundle` manifest and
 
 | DSH runtime | Node.js support | Real Cordis smoke | Conclusion |
 | --- | --- | --- | --- |
+| `0.3.0-rc.4` | `^24.22.3` | Passed (strict real Cordis smoke locally on Node 24.22.3; Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1; real Connection admission) | Tested and verified (this exact version only; no runtime admission gate is set) |
 | `0.3.0-rc.2` | `>=22 <25` | Passed (strict real Cordis smoke locally on Node 24; Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0; real Connection admission) | Tested and verified (this exact version only; no runtime admission gate is set) |
 | `0.2.2-rc.5` | `>=22 <25` | Passed (local real-socket checks and strict Cordis smoke) | Tested and verified (this exact version only) |
 | `0.2.2-rc.2` | `>=22 <25` | Passed (strict real Cordis smoke verified locally on Node 24; stable Cordis 4.1.0 / loader 1.1.0 / timer 1.2.0) | Tested and verified (this exact rc only; CI reports SKIPPED because upstream never published `dsh-invariants@0.2.2-rc.2`) |
