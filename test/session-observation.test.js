@@ -49,6 +49,10 @@ function deepFreeze(value) {
 // ctx.sessionQuery, and every lease reports its own lifetime.
 function makeHost() {
   const logs = new Map()
+  const cuts = new Map()
+  const revisions = new Map()
+  const header = id => ({ id, cwd: 'C:/stress', isSeeded: cuts.has(id), createdAt: BASE_TIME + 1,
+    ...(id === 'fresh' ? { parentSession: 'parent', origin: 'subagent' } : {}) })
   const disk = new Map()
   const listeners = new Map()
   const observations = { calls: [], order: [], leases: 0, releases: 0, readCalls: 0 }
@@ -81,8 +85,8 @@ function makeHost() {
     observations.order.push('read')
     return {
       source: 'prepared',
-      header: { id: sid, cwd: 'C:/stress' },
-      inheritedEventCount: 0,
+      header: header(sid),
+      inheritedEventCount: cuts.get(sid) ?? 0,
       cursor: -1,
       get events() {
         if (!got) { got = true; observations.order.push('get') }
@@ -99,7 +103,7 @@ function makeHost() {
     }
   }
   const sessionQuery = {
-    async listSessions() { return Array.from(logs.keys(), (id) => ({ header: { id, cwd: 'C:/stress' } })) },
+    async listSessions() { return Array.from(logs.keys(), id => ({ header: header(id) })) },
     async readSession(sid) {
       observations.readCalls += 1
       await yieldLoop()
@@ -111,7 +115,8 @@ function makeHost() {
       return buildLease(sid, Object.freeze(logs.get(sid) || []))
     },
   }
-  const host = { state, services: {}, logs, disk, listeners, observations, makeLease: buildLease,
+  const sessionPersistence = { list: async () => Array.from(revisions, ([id, revision]) => ({ header: header(id), revision })) }
+  const host = { state, services: { sessionPersistence }, logs, cuts, revisions, disk, listeners, observations, makeLease: buildLease,
     ctx: {
       sessionQuery,
       workspaceRegistry: { list: () => Array.from(state.wsMeta.values()) },
@@ -160,6 +165,176 @@ function reseed(host) {
   host.state.wsMeta.set('w', { id: 'w', path: 'C:/stress', title: 'Observed' })
   return generation
 }
+
+function seedMarker(seq) {
+  return { seq, time: BASE_TIME, type: 'session/end-seed', data: { inherited: true } }
+}
+
+test('fork accounting excludes the shared prefix, not matching calls in fresh sessions', async (t) => {
+  const host = makeHost()
+  t.after(host.close)
+  const parent = [routeEvent(BASE_TIME), usage(BASE_TIME, 1, 1, 100, 1), turnEnd(BASE_TIME, 1, 2)]
+  const child = [...parent, seedMarker(3), usage(BASE_TIME, 2, 1, 7, 4), turnEnd(BASE_TIME, 2, 5)]
+  host.logs.set('parent', parent)
+  host.logs.set('fresh', structuredClone(parent))
+  host.logs.set('empty', [...parent, seedMarker(3)])
+  host.logs.set('fork', deepFreeze(child))
+  host.logs.set('nested', [...child, seedMarker(6), usage(BASE_TIME, 3, 1, 9, 7), turnEnd(BASE_TIME, 3, 8)])
+  // The timestamp is shared. A fresh subagent can even have the same turn, step and token values.
+  host.cuts.set('empty', 3)
+  host.cuts.set('fork', 3)
+  host.cuts.set('nested', 6)
+  await host.sessionSync.runBaseline(reseed(host))
+  assert.equal(host.state.scan.failed, 0)
+  const totals = { input: 216, output: 8, cacheRead: 16, cacheWrite: 4, reasoning: 12 }
+  const values = row => Object.fromEntries(TOKEN_KEYS.map(key => [key, row[key]]))
+  assert.deepEqual(values(host.state.totals), totals)
+  assert.equal(host.state.totals.turns, 4)
+  assert.deepEqual(values(host.state.perWorkspace.get('w')), totals)
+  for (const days of [host.state.byDay, host.state.byDayUtc]) {
+    const [day] = days.values()
+    assert.deepEqual(day.tokens, totals)
+    assert.equal(day.turns, 4)
+    const [hour] = day.queryHours.values()
+    const [model] = hour.usage.get('w').values()
+    assert.deepEqual(values(model), totals)
+    assert.equal(model.calls, 4)
+  }
+  for (const [sid, seqs] of [['parent', [1]], ['fresh', [1]], ['empty', []], ['fork', [4]], ['nested', [7]]]) {
+    const row = host.disk.get(sid)
+    assert.deepEqual(row.usage.map(item => item.seq), seqs, sid)
+    assert.equal(row.turns.length, seqs.length)
+    assert.equal(row.lastSeq, host.logs.get(sid).at(-1).seq)
+    assert.equal(host.state.sessionSeq.get(sid), row.lastSeq)
+    assert.equal(host.aggregation.querySessionUsage(sid).totals.calls, seqs.length)
+  }
+  assert.equal(host.observations.releases, 5)
+})
+
+test('an unchanged seeded revision repairs pre-fix rows once, then reuses the corrected ledger', async (t) => {
+  const host = makeHost()
+  t.after(host.close)
+  const events = [routeEvent(BASE_TIME), usage(BASE_TIME, 1, 1, 100, 1), turnEnd(BASE_TIME, 1, 2),
+    seedMarker(3), usage(BASE_TIME, 2, 1, 7, 4), turnEnd(BASE_TIME, 2, 5)]
+  host.logs.set('fork', events)
+  host.cuts.set('fork', 3)
+  host.revisions.set('fork', 'rev1')
+  const old = host.ledger.buildLedgerRecord({ id: 'fork', events, inheritedEventCount: 0 }, 'w', 'scan', 'rev1')
+  delete old.inheritedEventCount
+  assert.equal(old.usage.length, 2)
+  host.disk.set('fork', host.ledger.serializeLedgerRecordForTest(old))
+  host.state.ledgerKeys.add('fork')
+  await host.sessionSync.runBaseline(reseed(host))
+  assert.equal(host.state.totals.input, 7)
+  assert.equal(host.state.totals.turns, 1)
+  assert.equal(host.disk.get('fork').inheritedEventCount, 3)
+  assert.deepEqual(host.disk.get('fork').usage.map(row => row.seq), [4])
+  host.state.ledgerRecords.clear()
+  await host.sessionSync.runBaseline(reseed(host))
+  assert.equal(host.observations.calls.length, 1, 'same revision should reuse the corrected disk record')
+  assert.equal(host.state.totals.input, 7)
+  host.logs.set('fork', [...events, usage(BASE_TIME, 3, 1, 11, 6), turnEnd(BASE_TIME, 3, 7)])
+  host.revisions.set('fork', 'rev2')
+  await host.sessionSync.runBaseline(reseed(host))
+  assert.equal(host.state.totals.input, 18)
+  assert.deepEqual(host.disk.get('fork').usage.map(row => row.seq), [4, 6])
+  assert.equal(host.disk.get('fork').lastSeq, 7)
+})
+
+test('legacy reads use the last tagged inherited marker, not a resume marker or creation time', async (t) => {
+  const host = makeHost()
+  t.after(host.close)
+  delete host.ctx.sessionQuery.observeSession
+  host.logs.set('legacy', [usage(BASE_TIME, 1, 1, 100, 0), seedMarker(1), usage(BASE_TIME, 2, 1, 30, 2),
+    seedMarker(3), usage(BASE_TIME, 3, 1, 7, 4), { ...seedMarker(5), data: {} }, turnEnd(BASE_TIME, 3, 6)])
+  await host.sessionSync.runBaseline(reseed(host))
+  assert.equal(host.state.totals.input, 7)
+  assert.equal(host.disk.get('legacy').inheritedEventCount, 3)
+  assert.deepEqual(host.disk.get('legacy').usage.map(row => row.seq), [4])
+})
+
+test('live resync and flush keep absolute sequence numbers and never replay the fork prefix', async (t) => {
+  const host = makeHost()
+  t.after(host.close)
+  const sid = 'live-fork'
+  const events = [routeEvent(BASE_TIME), usage(BASE_TIME, 1, 1, 100, 1), turnEnd(BASE_TIME, 1, 2),
+    usage(BASE_TIME, 2, 1, 7, 3), turnEnd(BASE_TIME, 2, 4)]
+  host.cuts.set(sid, 3)
+  host.logs.set(sid, events)
+  await host.sessionSync.runBaseline(reseed(host))
+  const session = { id: sid, header: { cwd: 'C:/stress', isSeeded: true }, inheritedEventCount: 3, snapshotEvents: () => events }
+  const emit = host.listeners.get('session/event')[0]
+  const flush = host.listeners.get('session/flush')[0]
+  const next = usage(BASE_TIME, 3, 1, 11, 5)
+  host.logs.set(sid, [...events, next])
+  await host.sessionSync.syncLiveSession(sid, 'w', next, host.state.aggregationGeneration)
+  assert.equal(host.state.totals.input, 18)
+  const tail = turnEnd(BASE_TIME, 3, 6)
+  emit(session, tail)
+  await flush({ ...session, snapshotEvents: () => [...events, next, tail] })
+  assert.equal(host.state.totals.turns, 2)
+  assert.deepEqual(host.disk.get(sid).usage.map(row => row.seq), [3, 5])
+  assert.deepEqual(host.disk.get(sid).turns.map(row => row.seq), [4, 6])
+  assert.equal(host.disk.get(sid).lastSeq, 6)
+})
+
+test('a failed fork read keeps old usage until a successful retry, without touching deleted sessions', async (t) => {
+  const host = makeHost()
+  t.after(host.close)
+  const sid = 'retry-fork'
+  const prefix = [routeEvent(BASE_TIME), usage(BASE_TIME, 1, 1, 100, 1), turnEnd(BASE_TIME, 1, 2)]
+  const deleted = await host.install('deleted', prefix)
+  host.logs.delete('deleted')
+  const old = await host.install(sid, prefix)
+  delete old.inheritedEventCount
+  host.logs.set(sid, [...prefix, seedMarker(3), usage(BASE_TIME, 2, 1, 7, 4), turnEnd(BASE_TIME, 2, 5)])
+  host.cuts.set(sid, 3)
+  const observe = host.ctx.sessionQuery.observeSession
+  host.ctx.sessionQuery.observeSession = id => host.makeLease(id, null)
+  await host.sessionSync.runBaseline(reseed(host))
+  assert.equal(host.state.scan.failed, 1)
+  assert.equal(host.state.totals.input, 200)
+  assert.equal(host.state.totals.turns, 2)
+  host.ctx.sessionQuery.observeSession = observe
+  await host.sessionSync.reconcileSessions()
+  await host.state.chains.get(sid)
+  await host.ledger.drainLedgerWrites()
+  assert.equal(host.state.totals.input, 107)
+  assert.equal(host.state.totals.turns, 2)
+  assert.equal(host.aggregation.querySessionUsage(sid).totals.input, 7)
+  assert.equal(host.aggregation.querySessionUsage('deleted').totals.input, 100)
+  assert.deepEqual(host.disk.get('deleted'), host.ledger.serializeLedgerRecordForTest(deleted))
+  assert.deepEqual(host.disk.get(sid).usage.map(row => row.seq), [4])
+  assert.equal(host.disk.get(sid).inheritedEventCount, 3)
+})
+
+test('a mid-turn fork ignores its synthetic closer and keeps ordinary interrupted turns', async (t) => {
+  const host = makeHost()
+  t.after(host.close)
+  const sid = 'partial'
+  host.cuts.set(sid, 2)
+  host.logs.set(sid, [routeEvent(BASE_TIME), usage(BASE_TIME, 1, 1, 100, 1), seedMarker(2),
+    { ...turnEnd(BASE_TIME, 1, 3), data: { turn: 1, reason: { kind: 'forked' } } },
+    { ...turnEnd(BASE_TIME, 2, 4), data: { turn: 2, reason: { kind: 'interrupted' } } }])
+  await host.sessionSync.runBaseline(reseed(host))
+  assert.equal(host.state.totals.turns, 1)
+  assert.equal(host.state.totals.input, 0)
+  assert.deepEqual(host.disk.get(sid).turns.map(item => item.seq), [4])
+  assert.deepEqual(host.disk.get(sid).contextTimes, [])
+})
+
+test('a corrected cut on an otherwise clean flush removes inherited turns even when there is no usage', async (t) => {
+  const host = makeHost()
+  t.after(host.close)
+  const sid = 'turns-only'
+  const events = [turnEnd(BASE_TIME, 1, 0), turnEnd(BASE_TIME, 2, 1)]
+  await host.sessionSync.runBaseline(reseed(host))
+  await host.install(sid, events)
+  assert.equal(host.state.totals.turns, 2)
+  await host.listeners.get('session/flush')[0]({ id: sid, header: { cwd: 'C:/stress' }, inheritedEventCount: 1, events })
+  assert.deepEqual(host.disk.get(sid).turns.map(row => row.seq), [1])
+  assert.equal(host.state.totals.turns, 1)
+})
 
 test('a baseline scan reads through observeSession and never requests projections', async (t) => {
   const host = makeHost()
