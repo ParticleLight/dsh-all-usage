@@ -1,8 +1,17 @@
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { apply } from '../lib/index.js'
 import { createAggregation } from '../lib/aggregation.js'
-import { createCostAccumulator, normalizePricingState } from '../lib/pricing.js'
+import { createCostAccumulator, MODEL_CATALOG_URL, normalizePricingState } from '../lib/pricing.js'
+
+beforeEach((t) => {
+  // Without storage, startup pricing sync can hold the baseline scan open.
+  const fetch = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === MODEL_CATALOG_URL) return new Response(null, { status: 503 })
+    return fetch(url, options)
+  })
+})
 
 function makeResponse() {
   let body = ''
@@ -163,12 +172,13 @@ function usageChunkEvent(time, turn, step, usage, seq) {
 
 async function waitForScan(app, predicate = (body) => body.scan.done) {
   let snapshot = null
-  for (let i = 0; i < 200; i += 1) {
+  const deadline = performance.now() + 5000
+  do {
     snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
     if (predicate(snapshot.json())) return snapshot
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  return snapshot
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  } while (performance.now() < deadline)
+  assert.fail('usage scan did not settle: ' + JSON.stringify(snapshot?.json().scan))
 }
 
 async function waitForLedgerWrite() {
@@ -571,13 +581,7 @@ test('aggregation skips all-zero usage rows during the baseline scan', async () 
       usageEvent(eventTime, 1, 1, { inputTokens: 10, outputTokens: 20 }, 3),
     ]]]),
   })
-  let snapshot = null
-  for (let i = 0; i < 200; i += 1) {
-    snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (snapshot.json().scan.done && snapshot.json().totals.turns === 1) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  const body = snapshot.json()
+  const body = (await waitForScan(app)).json()
   assert.equal(body.scan.done, true)
   assert.equal(body.totals.turns, 1)
   assert.equal(body.totals.input, 10)
@@ -594,13 +598,7 @@ test('keeps pure cache-read usage events (billable gate)', async () => {
       usageEvent(eventTime, 1, 1, { inputTokens: 0, outputTokens: 0, cacheReadTokens: 500 }, 2),
     ]]]),
   })
-  let snapshot = null
-  for (let i = 0; i < 200; i += 1) {
-    snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (snapshot.json().scan.done && snapshot.json().totals.cacheRead === 500) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  const body = snapshot.json()
+  const body = (await waitForScan(app)).json()
   assert.equal(body.scan.done, true)
   assert.equal(body.totals.cacheRead, 500)
   assert.equal(body.totals.input, 0)
@@ -2156,12 +2154,8 @@ test('flush with rewritten invalid history triggers a full rebuild', async () =>
   app.listeners['session/event'][0]({ id: 's-rew', header: { id: 's-rew', cwd: 'C:\\rew' } }, usageEvent(eventTime, 2, 1, { inputTokens: 7, outputTokens: 1 }, 3))
   source = rewritten
   await app.listeners['session/flush'][0]({ id: 's-rew', header: { id: 's-rew', cwd: 'C:\\rew' }, events: rewritten })
-  let snap = null
-  for (let i = 0; i < 400; i += 1) {
-    snap = (await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))).json()
-    if (snap.totals.input === 12) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
+  const snap = (await waitForScan(app, (body) => body.scan.done && body.totals.input === 12)).json()
+  assert.equal(snap.scan.done, true)
   assert.equal(snap.totals.input, 12)
   const stored = app.storageUnit.records.sessions['s-rew']
   assert.equal(stored.usage.reduce((sum, item) => sum + item.values.input, 0), 12)
@@ -2193,12 +2187,8 @@ test('flush with append after history rewrite rebuilds the aggregate', async () 
   app.listeners['session/event'][0]({ id: 's-rew2', header: { id: 's-rew2', cwd: 'C:\\rew2' } }, usageEvent(eventTime, 3, 1, { inputTokens: 7, outputTokens: 1 }, 4))
   source = rewritten
   await app.listeners['session/flush'][0]({ id: 's-rew2', header: { id: 's-rew2', cwd: 'C:\\rew2' }, events: rewritten })
-  let snap = null
-  for (let i = 0; i < 400; i += 1) {
-    snap = (await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))).json()
-    if (snap.totals.input === 32) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
+  const snap = (await waitForScan(app, (body) => body.scan.done && body.totals.input === 32)).json()
+  assert.equal(snap.scan.done, true)
   assert.equal(snap.totals.input, 32)
   const stored = app.storageUnit.records.sessions['s-rew2']
   assert.equal(stored.usage.reduce((sum, item) => sum + item.values.input, 0), 32)

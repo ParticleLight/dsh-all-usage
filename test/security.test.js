@@ -1,7 +1,18 @@
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { setTimeout as wait } from 'node:timers/promises'
 import { apply } from '../lib/index.js'
+import { MODEL_CATALOG_URL } from '../lib/pricing.js'
+
+beforeEach((t) => {
+  // Without storage, startup pricing sync can hold the baseline scan open.
+  const fetch = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === MODEL_CATALOG_URL) return new Response(null, { status: 503 })
+    return fetch(url, options)
+  })
+})
 
 function makeResponse() {
   let body = ''
@@ -135,6 +146,19 @@ async function call(app, path, request) {
   }
 }
 
+async function waitForScan(app, predicate = (body) => body.scan.done) {
+  const deadline = performance.now() + 6000
+  let snapshot
+  do {
+    const response = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
+    assert.equal(response.status, 200)
+    snapshot = response.json()
+    if (predicate(snapshot)) return snapshot
+    await wait(10)
+  } while (performance.now() < deadline)
+  assert.fail('usage scan did not settle: ' + JSON.stringify(snapshot.scan))
+}
+
 test('restricts API routes to loopback and rotates the process token', async () => {
   const first = await createApp()
   const firstStats = await call(first, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
@@ -249,7 +273,7 @@ test('keeps daily usage and turns older than the former 53-week window', async (
   assert.deepEqual(utcDay && utcDay.sessionIds, [])
 })
 
-test('retries the baseline scan when listing sessions fails', async () => {
+test('retries the baseline scan when listing sessions fails', async (t) => {
   let attempts = 0
   const eventTime = Date.now() - 60 * 1000
   const app = await createApp({
@@ -262,48 +286,35 @@ test('retries the baseline scan when listing sessions fails', async () => {
       return [{ header: { id: 's-1', cwd: 'C:\\repo' } }]
     },
   })
-  let snapshot = null
-  for (let i = 0; i < 200; i += 1) {
-    snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (snapshot.json().scan.done) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  const body = snapshot.json()
+  t.after(() => Promise.all(app.cleanups.map((cleanup) => cleanup())))
+  const body = await waitForScan(app)
   assert.equal(body.scan.done, true)
   assert.ok(attempts >= 2, 'baseline must retry after a failed listSessions')
   assert.equal(body.totals.turns, 1)
 })
-test('preserves usage after a disposed session disappears', async () => {
+test('preserves usage after a disposed session disappears', async (t) => {
   const eventTime = Date.now() - 60 * 1000
   const firstSession = { header: { id: 's-1', cwd: 'C:\\repo' } }
   const secondSession = { header: { id: 's-2', cwd: 'C:\\repo' } }
   let currentSessions = [firstSession, secondSession]
+  let listCalls = 0
   const app = await createApp({
     workspaces: [{ id: 'ws-1', path: 'C:\\repo', title: 'Repo', sessionIds: ['s-1', 's-2'] }],
     sessions: currentSessions,
-    listSessions: () => currentSessions,
+    listSessions: () => { listCalls += 1; return currentSessions },
     events: new Map([['s-1', [{ seq: 1, time: eventTime, type: 'turn/end', data: {} }]], ['s-2', [{ seq: 1, time: eventTime, type: 'turn/end', data: {} }]]]),
   })
-  let snapshot = null
-  for (let i = 0; i < 200; i += 1) {
-    snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (snapshot.json().scan.done && snapshot.json().totals.turns === 2) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  assert.equal(snapshot.json().totals.turns, 2)
+  t.after(() => Promise.all(app.cleanups.map((cleanup) => cleanup())))
+  assert.equal((await waitForScan(app)).totals.turns, 2)
   const disposedHandlers = app.listeners['session/disposed'] || []
   assert.equal(disposedHandlers.length, 1)
   currentSessions = [secondSession]
   disposedHandlers[0]({ id: 's-1' })
-  for (let i = 0; i < 200; i += 1) {
-    snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (snapshot.json().scan.done && snapshot.json().totals.turns === 2) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  assert.equal(snapshot.json().scan.done, true)
-  assert.equal(snapshot.json().totals.turns, 2)
+  // The second list detects removal; the third is the rebuild itself.
+  const snapshot = await waitForScan(app, (body) => listCalls >= 3 && body.scan.done)
+  assert.equal(snapshot.totals.turns, 2)
 })
-test('preserves a deletion hint that arrives during the baseline scan', async () => {
+test('preserves a deletion hint that arrives during the baseline scan', async (t) => {
   const eventTime = Date.now() - 60 * 1000
   const firstSession = { header: { id: 's-1', cwd: 'C:\\repo' } }
   const secondSession = { header: { id: 's-2', cwd: 'C:\\repo' } }
@@ -326,29 +337,25 @@ test('preserves a deletion hint that arrives during the baseline scan', async ()
   currentSessions = [secondSession]
   disposedHandlers[0]({ id: 's-1' })
   resolveFirstList([firstSession, secondSession])
-  let snapshot = null
-  for (let i = 0; i < 200; i += 1) {
-    snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (snapshot.json().scan.done && snapshot.json().totals.turns === 2) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  assert.equal(snapshot.json().scan.done, true)
-  assert.equal(snapshot.json().totals.turns, 2)
+  t.after(() => Promise.all(app.cleanups.map((cleanup) => cleanup())))
+  const snapshot = await waitForScan(app, (body) => listCalls >= 3 && body.scan.done)
+  assert.equal(snapshot.totals.turns, 2)
 })
-test('persists canonical usage at session flush', async () => {
+test('persists canonical usage at session flush', async (t) => {
   const eventTime = Date.now() - 60 * 1000
   const events = [{ seq: 1, time: eventTime, type: 'turn/end', data: {} }, { seq: 2, time: eventTime, type: 'assistant/message', data: { turn: 1, step: 1, message: { source: { provider: 'deepseek', model: 'deepseek-chat' } }, usage: { inputTokens: 10, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 40, reasoningTokens: 50 } } }]
   const app = await createApp({
     withStorage: true,
     workspaces: [{ id: 'ws-1', path: 'C:\\repo', title: 'Repo' }],
-    sessions: [{ header: { id: 's-1', cwd: 'C:\\repo' } }],
-    events: new Map([['s-1', events]]),
   })
+  t.after(() => Promise.all(app.cleanups.map((cleanup) => cleanup())))
+  await waitForScan(app)
   const handlers = app.listeners['session/flush'] || []
   assert.equal(handlers.length, 1)
   await handlers[0]({ id: 's-1', header: { id: 's-1', cwd: 'C:\\repo' }, events })
   const row = app.storageUnit.records.sessions['s-1']
   assert.ok(row)
+  assert.equal(row.source, 'flush')
   assert.equal(row.sessionId, 's-1')
   assert.equal(row.turns.length, 1)
   assert.equal(row.usage.length, 1)
@@ -379,35 +386,39 @@ test('rehydrates deleted-session usage from the durable ledger', async () => {
   assert.equal(body.sync.sessionsRead, 0)
   assert.equal(body.sync.sessionsRestoredFromLedger, 1)
 })
-test('replaces an existing ledger row without double-counting usage', async () => {
+test('replaces an existing ledger row without double-counting usage', async (t) => {
   const eventTime = Date.now() - 60 * 1000
   const firstEvents = [{ seq: 1, time: eventTime, type: 'turn/end', data: {} }, { seq: 2, time: eventTime, type: 'assistant/message', data: { turn: 1, step: 1, message: { source: { provider: 'deepseek', model: 'deepseek-chat' } }, usage: { inputTokens: 10, outputTokens: 20 } } }]
   const secondEvents = [{ seq: 1, time: eventTime, type: 'turn/end', data: {} }, { seq: 2, time: eventTime, type: 'assistant/message', data: { turn: 1, step: 1, message: { source: { provider: 'deepseek', model: 'deepseek-chat' } }, usage: { inputTokens: 30, outputTokens: 40 } } }]
   const app = await createApp({
     withStorage: true,
     workspaces: [{ id: 'ws-1', path: 'C:\\repo', title: 'Repo' }],
-    sessions: [{ header: { id: 's-1', cwd: 'C:\\repo' } }],
-    events: new Map([['s-1', secondEvents]]),
   })
+  t.after(() => Promise.all(app.cleanups.map((cleanup) => cleanup())))
+  await waitForScan(app)
   const handler = (app.listeners['session/flush'] || [])[0]
-  await handler({ id: 's-1', header: { id: 's-1', cwd: 'C:\\repo' }, events: firstEvents })
-  await handler({ id: 's-1', header: { id: 's-1', cwd: 'C:\\repo' }, events: secondEvents })
+  const session = { id: 's-1', header: { id: 's-1', cwd: 'C:\\repo' } }
+  await handler({ ...session, events: firstEvents })
+  assert.equal(app.storageUnit.records.sessions['s-1'].usage[0].values.input, 10)
+  app.listeners['session/event'][0](session, secondEvents[1])
+  await handler({ ...session, events: secondEvents })
   const row = app.storageUnit.records.sessions['s-1']
   assert.equal(row.usage.length, 1)
   assert.equal(row.usage[0].values.input, 30)
 })
 
-test('restores flushed usage in a fresh plugin instance after log deletion', async () => {
+test('restores flushed usage in a fresh plugin instance after log deletion', async (t) => {
   const eventTime = Date.now() - 60 * 1000
   const events = [{ seq: 1, time: eventTime, type: 'turn/end', data: {} }, { seq: 2, time: eventTime, type: 'assistant/message', data: { turn: 1, step: 1, message: { source: { provider: 'deepseek', model: 'deepseek-chat' } }, usage: { inputTokens: 17, outputTokens: 23 } } }]
   const first = await createApp({
     withStorage: true,
     workspaces: [{ id: 'ws-1', path: 'C:\\repo', title: 'Repo' }],
-    sessions: [{ header: { id: 's-1', cwd: 'C:\\repo' } }],
-    events: new Map([['s-1', events]]),
   })
+  t.after(() => Promise.all(first.cleanups.map((cleanup) => cleanup())))
+  await waitForScan(first)
   const handler = (first.listeners['session/flush'] || [])[0]
   await handler({ id: 's-1', header: { id: 's-1', cwd: 'C:\\repo' }, events })
+  assert.equal(first.storageUnit.records.sessions['s-1'].source, 'flush')
   const second = await createApp({
     withStorage: true,
     storage: first.storageUnit,
@@ -415,15 +426,11 @@ test('restores flushed usage in a fresh plugin instance after log deletion', asy
     sessions: [],
     listSessions: () => [],
   })
-  let snapshot = null
-  for (let i = 0; i < 100; i += 1) {
-    snapshot = await call(second, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (snapshot.json().scan.done) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  assert.equal(snapshot.json().totals.turns, 1)
-  assert.equal(snapshot.json().totals.input, 17)
-  assert.equal(snapshot.json().totals.output, 23)
+  t.after(() => Promise.all(second.cleanups.map((cleanup) => cleanup())))
+  const snapshot = await waitForScan(second)
+  assert.equal(snapshot.totals.turns, 1)
+  assert.equal(snapshot.totals.input, 17)
+  assert.equal(snapshot.totals.output, 23)
 })
 test('drains queued ledger writes before disposal closes storage', async () => {
   let blockWrites = false
@@ -465,7 +472,7 @@ test('drains queued ledger writes before disposal closes storage', async () => {
   assert.equal(closed, true)
   assert.ok(storage.records.sessions['s-1'])
 })
-test('does not crash when Cordis timer becomes inactive during baseline', async () => {
+test('completes the initial scan without using the Cordis timer helper', async (t) => {
   let timeoutCalls = 0
   const app = await createApp({
     workspaces: [{ id: 'ws-1', path: 'C:\\repo', title: 'Repo' }],
@@ -473,10 +480,10 @@ test('does not crash when Cordis timer becomes inactive during baseline', async 
     events: new Map([['s-1', [{ seq: 1, time: Date.now(), type: 'turn/end', data: {} }]]]),
     timeout: () => { timeoutCalls += 1; throw new Error('cannot get required service \"timer\" in inactive context') },
   })
-  await new Promise((resolve) => setImmediate(resolve))
-  const snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-  assert.equal(snapshot.status, 200)
-  assert.ok(timeoutCalls > 0)
+  t.after(async () => { await Promise.all(app.cleanups.map((cleanup) => cleanup())) })
+  const snapshot = await waitForScan(app)
+  assert.equal(snapshot.totals.turns, 1)
+  assert.equal(timeoutCalls, 0)
 })
 test('uses native fetch for balance after loopback and token checks', async () => {
   const app = await createApp({ key: 'secret-key' })
@@ -485,6 +492,7 @@ test('uses native fetch for balance after loopback and token checks', async () =
   const requests = []
   const previousFetch = globalThis.fetch
   globalThis.fetch = async (url, options) => {
+    if (url === MODEL_CATALOG_URL) return previousFetch(url, options)
     requests.push({ url, options })
     return {
       ok: true,
@@ -816,13 +824,7 @@ test('reports session read failures in the completed scan status', async () => {
     sessions: [{ header: { id: 's-fail', cwd: 'C:\fail' } }],
     readSession: async () => { throw new Error('read failed') },
   })
-  let snapshot = null
-  for (let i = 0; i < 100; i += 1) {
-    snapshot = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (snapshot.json().scan.done) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  const body = snapshot.json()
+  const body = await waitForScan(app)
   assert.equal(body.scan.done, true)
   assert.equal(body.scan.failed, 1)
   assert.equal(body.sync.sessionsFailed, 1)
@@ -893,7 +895,8 @@ test('reads the registry version through the host, caches it and stays loopback-
   // happens to be next in line breaks on every release (this test did exactly that
   // when 1.1.18 shipped).
   let version = '99.0.0'
-  globalThis.fetch = async () => {
+  globalThis.fetch = async (url, options) => {
+    if (url === MODEL_CATALOG_URL) return originalFetch(url, options)
     calls += 1
     return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify({ version }) }
   }
@@ -939,12 +942,7 @@ test('serves a lightweight status snapshot with full stats route protections', a
     sessions: [{ header: { id: 's-1', cwd: 'C:\repo' } }],
     events: new Map([['s-1', [{ seq: 1, time: eventTime, type: 'turn/end', data: {} }]]]),
   })
-  let full = null
-  for (let i = 0; i < 100; i += 1) {
-    full = await call(app, '/api/all-usage', makeRequest('GET', { host: '127.0.0.1:3080' }))
-    if (full.json().scan.done) break
-    await new Promise((resolve) => setImmediate(resolve))
-  }
+  const full = await waitForScan(app)
   const status = await call(app, '/api/all-usage/status', makeRequest('GET', { host: '127.0.0.1:3080' }))
   assert.equal(status.status, 200)
   const body = status.json()
@@ -961,7 +959,7 @@ test('serves a lightweight status snapshot with full stats route protections', a
   // The poll carries a derived capability id so the page can notice a rotated
   // write capability without being handed the capability itself.
   assert.match(body.capabilityId, /^[A-Za-z0-9_-]{16}$/)
-  assert.notEqual(body.capabilityId, full.json().requestToken)
+  assert.notEqual(body.capabilityId, full.requestToken)
   assert.equal(typeof body.pluginVersion, 'string')
   assert.equal(Object.hasOwn(body, 'totals'), false)
   assert.equal(Object.hasOwn(body, 'aliases'), false)

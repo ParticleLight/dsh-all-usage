@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { request } from 'node:http'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import test from 'node:test'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -48,6 +48,10 @@ const RUNTIME_PROFILES = {
   '0.3.0-rc.2': { cordis: '4.2.0', loader: '1.2.0', timer: '1.3.0', settings: null, ledgerLayout: 'per-record', splitSessionServices: true },
   '0.3.0-rc.3': { cordis: '4.2.1', loader: '1.2.1', timer: '1.3.1', settings: null, ledgerLayout: 'per-record', splitSessionServices: true },
   '0.3.0-rc.4': { cordis: '4.2.1', loader: '1.2.1', timer: '1.3.1', settings: null, ledgerLayout: 'per-record', splitSessionServices: true },
+  // 0.4.0 builds use workspace environments; alpha.2 and rc.1 use std:timer.
+  '0.4.0-alpha.1': { cordis: '4.2.2-alpha.3', loader: '1.2.2-alpha.3', timer: '1.3.2-alpha.3', settings: null, ledgerLayout: 'per-record', splitSessionServices: true, workspaceEnvironments: true },
+  '0.4.0-alpha.2': { cordis: '4.2.2-alpha.4', loader: '1.2.2-alpha.4', timer: '1.3.2-alpha.4', settings: null, ledgerLayout: 'per-record', splitSessionServices: true, workspaceEnvironments: true, timerKey: 'std:timer' },
+  '0.4.0-rc.1': { cordis: '4.3.0', loader: '1.3.0', timer: '1.4.0', settings: null, ledgerLayout: 'per-record', splitSessionServices: true, workspaceEnvironments: true, timerKey: 'std:timer' },
 }
 // DSH 0.1.5 replaced the whole-unit JSON store with a per-record one: a legacy
 // runtime keeps one document per shard table (<storages>/all_usage_ledger_NN.json,
@@ -113,7 +117,13 @@ async function locateRuntime(version) {
   }
   const entries = Object.fromEntries(await Promise.all(Object.entries(required).map(async ([key, [name, packageVersion]]) => [key, await findPackage(name, packageVersion)])))
   const missing = Object.entries(entries).filter(([, value]) => value === null).map(([key]) => key)
-  const resolved = { version, entries, settings: profile.settings ?? null, splitSessionServices: profile.splitSessionServices === true }
+  const resolved = {
+    version, entries,
+    settings: profile.settings ?? null,
+    splitSessionServices: profile.splitSessionServices === true,
+    workspaceEnvironments: profile.workspaceEnvironments === true,
+    timerKey: profile.timerKey ?? 'timer',
+  }
   return missing.length === 0 ? resolved : { ...resolved, missing }
 }
 
@@ -130,6 +140,29 @@ function readSessionEvents(session) {
     if (Array.isArray(snapshot)) return snapshot
   }
   return []
+}
+
+function appendUsageTurn(session, turn, { id, text, usage, provisional, nativeLog = false }) {
+  const coordinates = { turn, step: 1 }
+  if (nativeLog) {
+    session.append('turn/start', { turn })
+    session.append('step/start', coordinates)
+  }
+  const source = { provider: 'deepseek', model: 'deepseek-chat' }
+  session.append('request/context', source)
+  // Native logs carry the provider stream inside the settlement, not as top-level assistant/chunk events.
+  const usageChunk = (sample) => ({ type: 'usage', usage: sample })
+  if (!nativeLog && provisional !== undefined) session.append('assistant/chunk', { ...coordinates, chunk: usageChunk(provisional) })
+  const time = Date.now()
+  const samples = provisional === undefined ? [usage] : [provisional, usage]
+  const stream = nativeLog ? samples.map((sample) => ({ type: 'chunk', time, chunk: usageChunk(sample) })) : []
+  session.append('assistant/message', {
+    ...coordinates, stream,
+    message: { id, role: 'assistant', source: { kind: 'model', ...source }, content: [{ type: 'text', text }] },
+    usage,
+  }, { surfaceOp: 'append' })
+  if (nativeLog) session.append('step/end', coordinates)
+  session.append('turn/end', { turn, reason: { kind: 'completed' } })
 }
 
 // The ledger write is debounced and asynchronous, so poll the shard files until
@@ -187,11 +220,14 @@ function requestJson(url) {
   })
 }
 
-async function waitForSnapshot(webServer, predicate = (body) => body && body.scan && body.scan.done === true) {
+function usageUrl(webServer, suffix = '') {
   const address = webServer.server && webServer.server.address()
   const port = address && typeof address === 'object' ? address.port : webServer.port
   if (!Number.isInteger(port) || port < 1) throw new Error('real webServer did not expose a listening port')
-  const url = 'http://127.0.0.1:' + String(port) + '/api/all-usage'
+  return 'http://127.0.0.1:' + String(port) + '/api/all-usage' + suffix
+}
+
+async function waitForJson(url, predicate) {
   let last
   for (let attempt = 0; attempt < 80; attempt += 1) {
     let response
@@ -204,7 +240,7 @@ async function waitForSnapshot(webServer, predicate = (body) => body && body.sca
     }
     last = response.body
     if (response.status === 200 && predicate(last)) return { response, body: last }
-    await new Promise((resolve) => setImmediate(resolve))
+    await new Promise((resolve) => setTimeout(resolve, 25))
   }
   return { response: null, body: last }
 }
@@ -225,7 +261,9 @@ async function runRuntimeSmoke(runtime) {
 
     // all-usage is created before its required services; load the real services
     // on the ancestor Context, matching the DSH Web profile's service topology.
-    await root.plugin(modules.timer.default || modules.timer)
+    const timerPlugin = modules.timer.default || modules.timer
+    const deferTimer = runtime.timerKey === 'std:timer'
+    if (!deferTimer) await root.plugin(timerPlugin)
     if (runtime.splitSessionServices) await root.plugin(modules.sessionStore.default || modules.sessionStore)
     else await root.plugin(modules.session.SessionStore)
     await root.plugin(modules.storage.default || modules.storage)
@@ -246,7 +284,21 @@ async function runRuntimeSmoke(runtime) {
       await root.plugin(modules.sessionProjection.default || modules.sessionProjection)
     }
     await root.plugin(modules.workspace.default || modules.workspace)
-    const workspace = await root.get('workspaceRegistry').create(scratch, 'Runtime Smoke')
+    const workspaceRegistry = root.get('workspaceRegistry')
+    const workspace = await workspaceRegistry.create(scratch, 'Runtime Smoke')
+    const workspacePathOf = (item) => runtime.workspaceEnvironments
+      ? workspaceRegistry.environments.mainDirectory(item.defaultEnvironmentId)
+      : item.path
+    const workspacePath = workspacePathOf(workspace)
+    assert.equal(await realpath(workspacePath), await realpath(scratch))
+    let sessionCwd = workspacePath
+    if (runtime.workspaceEnvironments) {
+      // Membership, not a matching cwd, must decide where 0.4.0 usage lands.
+      const otherDirectory = join(scratch, 'other-cwd')
+      await mkdir(otherDirectory)
+      sessionCwd = await realpath(otherDirectory)
+      assert.notEqual(sessionCwd, workspacePath)
+    }
     await root.plugin(modules.sessionQuery.default || modules.sessionQuery)
     await root.plugin(modules.webServer.default || modules.webServer, { host: '127.0.0.1', port: 0 })
     if (runtime.splitSessionServices) {
@@ -263,7 +315,6 @@ async function runRuntimeSmoke(runtime) {
     }
 
     const webServer = root.get('webServer')
-    assert.equal(root.get('timer').constructor.name, 'TimerService')
     assert.equal(root.get('sessionPersistence').constructor.name, 'JsonlSessionPersistence')
     assert.equal(root.get('storage').constructor.name, 'Storage')
     assert.equal(root.get('workspaceRegistry').constructor.name, 'WorkspaceRegistry')
@@ -274,6 +325,14 @@ async function runRuntimeSmoke(runtime) {
     const pluginPrefix = '/api/all-usage'
     assert.equal(webServer.prefixes.has(pluginPrefix), true, 'real webServer must register the usage prefix')
     assert.equal(webServer.exact.has(pluginPrefix), false, 'the usage surface must not register an exact route')
+    if (deferTimer) {
+      assert.equal(root.get(runtime.timerKey), undefined, 'the usage plugin must activate before the timer is mounted')
+      await root.plugin(timerPlugin)
+      await root.loader.await()
+    }
+    assert.equal(root.get(runtime.timerKey)?.constructor.name, 'TimerService')
+    const otherTimerKey = runtime.timerKey === 'std:timer' ? 'timer' : 'std:timer'
+    assert.equal(root.get(otherTimerKey), undefined, 'the real runtime must expose only its own timer key')
     const eventHooksAfterLoad = {
       event: hookCount(root, 'session/event'),
       flush: hookCount(root, 'session/flush'),
@@ -296,17 +355,18 @@ async function runRuntimeSmoke(runtime) {
       // 0.1.7 ships no settings provider: the plugin must stay healthy without one.
       assert.equal(root.get('settings'), undefined)
     }
-    const fetched = await waitForSnapshot(webServer)
+    const snapshotUrl = usageUrl(webServer)
+    const fetched = await waitForJson(snapshotUrl, (body) => body?.scan?.done === true)
     assert.ok(fetched.response)
     assert.equal(fetched.response.status, 200)
     assert.equal(fetched.body.scan.done, true)
     assert.equal(fetched.body.totals.input, 0)
+    assert.equal(fetched.body.workspaces.find((item) => item.id === workspace.id)?.path, workspacePath)
     // The revision signal must come from the real persistence service: DSH
     // 0.1.5 renamed listSnapshots() to list(), and without it every baseline
     // silently re-reads every session log.
-    const runtimeAddress = webServer.server && webServer.server.address()
-    const runtimePort = runtimeAddress && typeof runtimeAddress === 'object' ? runtimeAddress.port : webServer.port
-    const runtimeStatus = await requestJson('http://127.0.0.1:' + String(runtimePort) + '/api/all-usage/status')
+    const statusUrl = usageUrl(webServer, '/status')
+    const runtimeStatus = await requestJson(statusUrl)
     assert.equal(runtimeStatus.status, 200)
     assert.equal(runtimeStatus.body.sync.persistenceSnapshotsAvailable, true)
 
@@ -315,39 +375,31 @@ async function runRuntimeSmoke(runtime) {
     if (runtime.splitSessionServices) {
       // 0.3.0-rc.2 constructs Session objects from writable SessionData. Follow
       // the documented prepare → persist prefix → enter → announce lifecycle.
-      sessionData = await root.get('sessionData').create('runtime-smoke-session', { cwd: workspace.path })
+      sessionData = await root.get('sessionData').create('runtime-smoke-session', { cwd: sessionCwd })
       session = sessions.prepare(sessionData, { mode: 'create' })
       await sessionData.flush()
       sessions.enter(session)
       sessions.announce(session)
     } else {
-      session = sessions.create('runtime-smoke-session', { meta: { cwd: workspace.path } })
+      session = sessions.create('runtime-smoke-session', { meta: { cwd: sessionCwd } })
     }
     await root.loader.await()
+    assert.equal(session.header.cwd, sessionCwd)
     await workspace.attachSession(session.id)
     assert.equal(workspace.sessionIds.includes(session.id), true)
-    session.append('request/context', { provider: 'deepseek', model: 'deepseek-chat' })
-    session.append('assistant/chunk', { turn: 1, step: 1, chunk: { type: 'usage', usage: { inputTokens: 10, outputTokens: 15, cacheReadTokens: 3, cacheWriteTokens: 2, reasoningTokens: 1 } } })
-    session.append('assistant/message', {
-      turn: 1,
-      step: 1,
-      stream: [],
-      message: { id: 'runtime-smoke-message', role: 'assistant', source: { kind: 'model', provider: 'deepseek', model: 'deepseek-chat' }, content: [{ type: 'text', text: 'runtime smoke' }] },
+    // Publish immediately after real attachment; the workspace debounce must not be a prerequisite.
+    // Fork creation reopens the parent from JSONL. Keep the full native turn/step
+    // lifecycle in the fixture whenever it exercises the split Session services.
+    appendUsageTurn(session, 1, {
+      id: 'runtime-smoke-message', text: 'runtime smoke', nativeLog: runtime.splitSessionServices,
+      provisional: { inputTokens: 10, outputTokens: 15, cacheReadTokens: 3, cacheWriteTokens: 2, reasoningTokens: 1 },
       usage: { inputTokens: 12, outputTokens: 18, cacheReadTokens: 4, cacheWriteTokens: 2, reasoningTokens: 2 },
-    }, { surfaceOp: 'append' })
-    session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
-    assert.deepEqual(readSessionEvents(session).map((event) => event.type), ['request/context', 'assistant/chunk', 'assistant/message', 'turn/end'])
+    })
+    const parentEventTypes = runtime.splitSessionServices
+      ? ['turn/start', 'step/start', 'request/context', 'assistant/message', 'step/end', 'turn/end']
+      : ['request/context', 'assistant/chunk', 'assistant/message', 'turn/end']
+    assert.deepEqual(readSessionEvents(session).map((event) => event.type), parentEventTypes)
     assert.equal(await sessions.flush(session), true)
-    const measured = await waitForSnapshot(webServer, (body) => body.scan && body.scan.done === true && body.totals.input === 12 && body.totals.output === 18 && body.totals.cacheRead === 4 && body.totals.cacheWrite === 2 && body.totals.reasoning === 2)
-    const diagnostic = { snapshot: measured.body === null ? null : { scan: measured.body.scan, sync: measured.body.sync, totals: measured.body.totals, perModel: measured.body.perModel }, sessionHeader: session.header, eventTypes: readSessionEvents(session).map((event) => ({ type: event.type, seq: event.seq })), workspaces: root.get('workspaceRegistry').list().map((item) => ({ id: item.id, path: item.path, sessionIds: item.sessionIds })) }
-    if (!measured.response) throw new Error('real firehose did not reach expected totals: ' + JSON.stringify(diagnostic))
-    assert.equal(measured.body.totals.input, 12)
-    assert.equal(measured.body.totals.output, 18)
-    assert.equal(measured.body.totals.cacheRead, 4)
-    assert.equal(measured.body.totals.cacheWrite, 2)
-    assert.equal(measured.body.totals.reasoning, 2)
-    assert.equal(measured.body.perModel.length, 1)
-    assert.equal(measured.body.perModel[0].actualModel, 'deepseek-chat')
     const storageEntries = await readdir(join(scratch, 'storages'), { withFileTypes: true })
     // The retired monolith is never recreated, whichever layout the runtime writes.
     assert.equal(storageEntries.some((entry) => entry.name === 'all_usage_ledger.json'), false, 'the monolith must never be recreated')
@@ -365,17 +417,33 @@ async function runRuntimeSmoke(runtime) {
     // empty record: the flushed session has to keep its sequence and usage.
     const ledgerRow = await waitForLedgerRecord(scratch, 'runtime-smoke-session', ledgerLayout)
     assert.ok(ledgerRow, 'the persisted ledger must contain the flushed session')
-    assert.equal(ledgerRow.lastSeq, 3)
+    assert.equal(ledgerRow.source, 'flush', 'the live flush must write before a history scan can backfill usage')
+    assert.equal(ledgerRow.lastSeq, parentEventTypes.length - 1)
+    assert.equal(ledgerRow.workspaceId, workspace.id)
+    assert.equal(ledgerRow.sourceCwd, sessionCwd)
     assert.ok(Array.isArray(ledgerRow.usage) && ledgerRow.usage.length > 0, 'the persisted ledger must keep the flushed usage')
+    assert.deepEqual(ledgerRow.usage.map((row) => row.values), [{ input: 12, output: 18, cacheRead: 4, cacheWrite: 2, reasoning: 2 }])
     // The on-disk shape pools the route identity once per record and points each
     // usage item at it, which is what keeps a record from repeating it per row.
     assert.ok(Array.isArray(ledgerRow.usageIdentities) && ledgerRow.usageIdentities.length > 0, 'the row must carry a shared identity list')
     assert.equal(typeof ledgerRow.usage[0].identityRef, 'number', 'each usage item must reference the shared identity')
     assert.equal(ledgerRow.usage[0].identity, undefined, 'the inline identity must not be written twice')
 
+    const measured = await waitForJson(snapshotUrl, (body) => body?.scan?.done === true && body.totals.input === 12 && body.totals.output === 18 && body.totals.cacheRead === 4 && body.totals.cacheWrite === 2 && body.totals.reasoning === 2)
+    const diagnostic = { snapshot: measured.body == null ? null : { scan: measured.body.scan, sync: measured.body.sync, totals: measured.body.totals, perModel: measured.body.perModel }, sessionHeader: session.header, eventTypes: readSessionEvents(session).map((event) => ({ type: event.type, seq: event.seq })), workspaces: workspaceRegistry.list().map((item) => ({ id: item.id, path: workspacePathOf(item), sessionIds: item.sessionIds })) }
+    if (!measured.response) throw new Error('real firehose did not reach expected totals: ' + JSON.stringify(diagnostic))
+    assert.equal(measured.body.totals.input, 12)
+    assert.equal(measured.body.totals.output, 18)
+    assert.equal(measured.body.totals.cacheRead, 4)
+    assert.equal(measured.body.totals.cacheWrite, 2)
+    assert.equal(measured.body.totals.reasoning, 2)
+    assert.equal(measured.body.perModel.length, 1)
+    assert.equal(measured.body.perModel[0].actualModel, 'deepseek-chat')
+    assert.equal(measured.body.perWorkspace.find((item) => item.workspaceId === workspace.id)?.input, 12)
+
     if (runtime.splitSessionServices) {
-      // A real fork copies the parent chunk, settlement and turn. The child
-      // must persist its own rows only, with their original absolute sequences.
+      // A real fork copies the parent's turn and settlement, including its stream.
+      // The child persists its own rows only, with their original absolute sequences.
       const childData = await session.readonlyView().fork('runtime-smoke-fork', { at: ledgerRow.lastSeq, meta: {} })
       try {
         const child = sessions.prepare(childData, { mode: 'create' })
@@ -383,26 +451,33 @@ async function runRuntimeSmoke(runtime) {
         const leave = sessions.enter(child)
         try {
           sessions.announce(child)
+          assert.equal(child.header.cwd, sessionCwd)
           await workspace.attachSession(child.id)
-          assert.equal(child.inheritedEventCount, 4)
-          child.append('request/context', { provider: 'deepseek', model: 'deepseek-chat' })
-          child.append('assistant/message', {
-            turn: 2, step: 1, stream: [],
-            message: { id: 'fork-message', role: 'assistant', source: { kind: 'model', provider: 'deepseek', model: 'deepseek-chat' }, content: [{ type: 'text', text: 'fork' }] },
+          assert.equal(workspace.sessionIds.includes(child.id), true)
+          assert.equal(child.inheritedEventCount, parentEventTypes.length)
+          appendUsageTurn(child, 2, {
+            id: 'fork-message', text: 'fork', nativeLog: true,
             usage: { inputTokens: 7, outputTokens: 3 },
-          }, { surfaceOp: 'append' })
-          child.append('turn/end', { turn: 2, reason: { kind: 'completed' } })
+          })
           assert.equal(await sessions.flush(child), true)
           const childRow = await waitForLedgerRecord(scratch, child.id, ledgerLayout)
           assert.ok(childRow)
-          assert.equal(childRow.inheritedEventCount, 4)
+          assert.equal(childRow.source, 'flush')
+          assert.equal(childRow.workspaceId, workspace.id)
+          assert.equal(childRow.sourceCwd, sessionCwd)
+          assert.equal(childRow.inheritedEventCount, parentEventTypes.length)
           assert.deepEqual(childRow.usage.map(row => row.turn), [2])
+          assert.deepEqual(childRow.usage.map(row => row.values), [{ input: 7, output: 3, cacheRead: 0, cacheWrite: 0, reasoning: 0 }])
           assert.deepEqual(childRow.turns.map(row => row.turn), [2])
-          assert.equal(childRow.lastSeq, readSessionEvents(child).at(-1).seq)
-          const afterFork = await waitForSnapshot(webServer, body => body.totals.input === 19)
+          const childEvents = readSessionEvents(child)
+          assert.equal(childRow.usage[0].seq, childEvents.find(event => event.data?.message?.id === 'fork-message').seq)
+          assert.equal(childRow.lastSeq, childEvents.at(-1).seq)
+          const afterFork = await waitForJson(snapshotUrl, (body) => body?.totals?.input === 19)
+          assert.ok(afterFork.response, 'fork usage did not reach the real HTTP summary')
           assert.equal(afterFork.body.totals.input, 19)
           assert.equal(afterFork.body.totals.output, 21)
           assert.equal(afterFork.body.totals.turns, 2)
+          assert.equal(afterFork.body.perWorkspace.find((item) => item.workspaceId === workspace.id)?.input, 19)
         } finally { leave() }
       } finally { await childData.close() }
     }
@@ -416,7 +491,7 @@ async function runRuntimeSmoke(runtime) {
     assert.equal(hookCount(root, 'session/event'), eventHooksAfterLoad.event - 1)
     assert.equal(hookCount(root, 'session/flush'), eventHooksAfterLoad.flush - 1)
     assert.equal(hookCount(root, 'session/disposed'), eventHooksAfterLoad.disposed - 1)
-    assert.equal(root.get('timer').constructor.name, 'TimerService')
+    assert.equal(root.get(runtime.timerKey)?.constructor.name, 'TimerService')
     assert.equal(root.get('storage').constructor.name, 'Storage')
     assert.equal(typeof localPlugin.apply, 'function')
   } finally {
@@ -449,6 +524,9 @@ test('each runtime profile declares its ledger layout', () => {
   assert.equal(ledgerLayoutOf('0.3.0-rc.2'), PER_RECORD_LAYOUT)
   assert.equal(ledgerLayoutOf('0.3.0-rc.3'), PER_RECORD_LAYOUT)
   assert.equal(ledgerLayoutOf('0.3.0-rc.4'), PER_RECORD_LAYOUT)
+  assert.equal(ledgerLayoutOf('0.4.0-alpha.1'), PER_RECORD_LAYOUT)
+  assert.equal(ledgerLayoutOf('0.4.0-alpha.2'), PER_RECORD_LAYOUT)
+  assert.equal(ledgerLayoutOf('0.4.0-rc.1'), PER_RECORD_LAYOUT)
   // A version outside the profile table follows the current layout.
   assert.equal(ledgerLayoutOf('9.9.9-rc.1'), PER_RECORD_LAYOUT)
 })

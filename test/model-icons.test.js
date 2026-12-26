@@ -7,17 +7,19 @@ import { assertSafeSvg, decodeEntities } from '../scripts/svg-guard.mjs'
 const source = await readFile(new URL('../src/client.js', import.meta.url), 'utf8')
 const manifest = JSON.parse(await readFile(new URL('../assets/model-icons/manifest.json', import.meta.url), 'utf8'))
 
-// Extract the icon resolver block and run it against the real manifest with a
-// synthetic icon table (data URIs are irrelevant for resolution).
-const start = source.indexOf('    function normalizeIconModel')
-const end = source.indexOf('    function chineseMagnitude')
-assert.notEqual(start, -1, 'icon resolver start must exist')
-assert.notEqual(end, -1, 'icon resolver end must exist')
-assert.ok(end > start, 'icon resolver block must precede the formatting helpers')
+// Run the production resolver and rollup against the real icon manifest.
+function clientSection(start, end) {
+  const from = source.indexOf('    function ' + start + '(')
+  const to = source.indexOf('    function ' + end + '(', from + 1)
+  assert.ok(from >= 0 && to > from, 'missing client helpers: ' + start + ' to ' + end)
+  return source.slice(from, to)
+}
 
 const table = manifest.icons.map((icon) => ({
   key: icon.key,
   label: icon.label,
+  vendorKey: icon.vendorKey,
+  vendorLabel: icon.vendorLabel,
   providers: (icon.providers || []).map((value) => String(value).toLowerCase()),
   prefixes: (icon.prefixes || []).map((value) => String(value).toLowerCase()),
   exact: (icon.exact || []).map((value) => String(value).toLowerCase()),
@@ -26,26 +28,22 @@ const table = manifest.icons.map((icon) => ({
 
 const context = {
   MODEL_ICON_TABLE: table,
+  MODEL_ICON_BY_KEY: new Map(table.map((icon) => [icon.key, icon])),
   MODEL_ICON_CACHE: new Map(),
   MAX_MODEL_ICON_CACHE: 2000,
 }
-vm.runInNewContext(source.slice(start, end) + '\nglobalThis.__iconHelpers = { normalizeIconModel, iconForProvider, iconForModel, resolveModelIcon, resolveAggregateModelIcon }', context)
-const { normalizeIconModel, iconForModel, iconForProvider, resolveModelIcon, resolveAggregateModelIcon } = context.__iconHelpers
-const keyOf = (row) => { const icon = resolveModelIcon(row); return icon === null ? null : icon.key }
+vm.runInNewContext([
+  clientSection('normalizeIconModel', 'chineseMagnitude'),
+  clientSection('decimalParts', 'referenceRateOf'),
+  clientSection('pricingModelKey', 'weekdayLabels'),
+  clientSection('modelParts', 'streaks'),
+  'globalThis.helpers = { normalizeIconModel, iconForProvider, iconForModel, resolveModelIcon, resolveAggregateModelIcon, aggregateModelRows }',
+].join('\n'), context)
+const { normalizeIconModel, iconForModel, iconForProvider, resolveModelIcon, resolveAggregateModelIcon, aggregateModelRows } = context.helpers
+const keyOf = (row) => resolveModelIcon(row)?.key ?? null
 
-// Mirror of aggregateModelRows' icon attribution: provider views resolve by
-// provider name only, model views require every member to share one brand.
 function aggregateRows(rows, view) {
-  const groups = new Map()
-  for (const row of rows) {
-    const label = view === 'provider' ? row.provider : String(row.actualModel || row.requestedModel || row.model)
-    if (!groups.has(label)) groups.set(label, [])
-    groups.get(label).push(row)
-  }
-  return Array.from(groups, ([model, members]) => {
-    const icon = view === 'provider' ? iconForProvider(model) : resolveAggregateModelIcon(members)
-    return { model, iconKey: icon === null ? null : icon.key }
-  })
+  return aggregateModelRows(rows, view, 'Unknown provider', 'Unknown model', 'Unknown model vendor')
 }
 
 
@@ -161,6 +159,56 @@ test('provider aggregates use provider icons and never inherit a model brand', (
   const byModel = aggregateRows(rows, 'model')
   assert.equal(byModel.find((row) => row.model === 'deepseek-v4-flash').iconKey, 'deepseek')
   assert.equal(byModel.find((row) => row.model === 'gpt-5.6-luna').iconKey, 'openai')
+})
+
+test('vendor grouping merges model families and delivery routes without changing usage or costs', () => {
+  const route = (provider, actualModel, n, cost) => Object.freeze({
+    provider, actualModel, model: provider + ' / ' + actualModel,
+    calls: n, input: n * 10, output: n * 2, cacheRead: n * 3, cacheWrite: n * 4, reasoning: n * 5, cost: Object.freeze(cost),
+  })
+  const rows = Object.freeze([
+    route('deepseek-official', 'deepseek-v4-flash', 1, { total: '0.1', baseTotal: '0.045', input: '0.03', pricedCalls: 1 }),
+    route('openrouter', 'deepseek-ai/deepseek-v3', 2, { total: '0.2', baseTotal: '0.085', input: '0.07', pricedCalls: 1, unpricedCalls: 1 }),
+    route('openrouter', 'anthropic/claude-opus-4-5', 3, { ambiguousCalls: 1, unsupportedCalls: 2 }),
+    route('ark', 'doubao-pro', 4, { total: '0.4', pricedCalls: 4 }),
+    route('another-channel', 'seed-2-preview', 5, { total: '0.5', pricedCalls: 5 }),
+  ])
+  const byVendor = aggregateRows(rows, 'vendor')
+  const byProvider = aggregateRows(rows, 'provider')
+  assert.deepEqual(Array.from(byVendor, (row) => [row.model, row.iconKey, row.calls]), [['DeepSeek', 'deepseek', 3], ['Anthropic', 'claude', 3], ['ByteDance', 'bytedance', 9]])
+  assert.equal(byProvider.find((row) => row.model === 'openrouter').calls, 5)
+  assert.equal(aggregateRows(rows, 'model').length, 5)
+  for (const field of ['calls', 'input', 'output', 'cacheRead', 'cacheWrite', 'reasoning']) {
+    const sum = (group) => group.reduce((total, row) => total + row[field], 0)
+    assert.equal(sum(byVendor), sum(rows), field + ' is conserved')
+  }
+  const [deepseek, anthropic, byteDance] = byVendor
+  assert.equal(deepseek.identityKey, 'vendor:deepseek')
+  assert.equal(deepseek.provider, null)
+  assert.equal(deepseek.cost.total, '0.3')
+  assert.equal(deepseek.cost.baseTotal, '0.13')
+  assert.equal(deepseek.cost.input, '0.1')
+  assert.equal(deepseek.cost.pricedCalls, 2)
+  assert.equal(deepseek.cost.unpricedCalls, 1)
+  assert.equal(anthropic.cost.ambiguousCalls, 1)
+  assert.equal(anthropic.cost.unsupportedCalls, 2)
+  assert.equal(byteDance.cost.total, '0.9')
+})
+
+test('vendor grouping trusts the served model, never assigns an opaque model to its channel', () => {
+  const row = (fields) => Object.freeze({ calls: 1, input: 1, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, ...fields })
+  const rows = [
+    row({ provider: 'openai', actualModel: 'private-model', requestedModel: 'claude-opus-4-5' }),
+    row({ provider: 'openai', model: 'openai / unrecognized-alias' }),
+    row({ model: 'legacy-gateway / anthropic/claude-haiku-4-5' }),
+    row({ provider: 'anthropic', requestedModel: 'gemini-2.5-flash' }),
+    row({ provider: 'anthropic', actualModel: 'gpt-5.6-luna', requestedModel: 'claude-opus-4-5' }),
+  ]
+  assert.equal(keyOf(rows[1]), 'openai', 'prime the display-only fallback cache')
+  assert.deepEqual(Array.from(aggregateRows(rows, 'vendor'), (row) => [row.model, row.iconKey, row.calls]), [
+    ['Unknown model vendor', null, 2], ['Anthropic', 'claude', 1], ['Google', 'gemini', 1], ['OpenAI', 'openai', 1],
+  ])
+  assert.equal(keyOf(rows[1]), 'openai', 'the vendor view does not change display badge fallback')
 })
 
 test('the manifest records pinned upstream provenance for every icon', () => {

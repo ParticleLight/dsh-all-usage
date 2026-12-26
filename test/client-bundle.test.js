@@ -41,7 +41,7 @@ test('ships a minified client bundle with the expected module contract', () => {
     throw new Error('unexpected client module: ' + id)
   })
   assert.deepEqual(required, ['react', 'react-dom'], 'the client half requires react plus the optional portal module')
-  assert.deepEqual(Array.from(client.inject), ['timer', 'slots'])
+  assert.deepEqual(Array.from(client.inject), ['slots'])
   assert.equal(typeof client.apply, 'function')
   assert.equal(embeddedIconBytes, 0, 'artwork must be served by the host, not embedded')
   assert.ok((bundle.match(/\/api\/all-usage\/icon\?key=/g) || []).length > 0, 'the bundle must reference the host icon route')

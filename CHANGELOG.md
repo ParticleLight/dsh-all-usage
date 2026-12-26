@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.2.9（2026-12-27）
+
+### 改进
+
+- **模型用量明细支持按模型厂商查看** —— 同一厂商的模型跨供应商汇总，表格、图表和 CSV 同步按厂商展示。
+- **热力图按 2,500 万 Token 分档** —— 当天处理量达到 2,500 万、5,000 万、7,500 万时颜色逐级加深，超过 1 亿仍显示最深色。
+- **支持 DSH 0.4.0-rc.1** —— 已验证会话用量、工作区归属、账本保存和分叉去重，不增加 DSH 版本门槛。
+
+### 修复
+
+- **恢复 DSH 0.4.0-alpha.2 的用量统计** —— 升级宿主后插件可正常启动，已有会话和新用量按工作区的实际成员归属统计。
+
+### Improvements
+
+- **Group model usage by model vendor** — see each developer’s combined usage across service providers in the table, chart, and CSV export.
+- **Heatmap shades advance in 25M-token bands** — colors deepen at 25M, 50M, and 75M processed tokens per day, with the darkest shade retained above 100M.
+- **Support for DSH 0.4.0-rc.1** — verified session usage, workspace membership, ledger persistence, and fork deduplication without adding a DSH version restriction.
+
+### Fixes
+
+- **Restore usage tracking on DSH 0.4.0-alpha.2** — the plugin starts after the host upgrade, and historical and new usage follow each session’s actual workspace membership.
+
 ## v1.2.8（2026-12-21）
 
 ### 改进

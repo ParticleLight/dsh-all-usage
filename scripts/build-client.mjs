@@ -53,6 +53,8 @@ async function buildIconTable(pluginVersion) {
     if (entry === null || typeof entry !== 'object' || typeof entry.key !== 'string' || entry.key === '' || typeof entry.file !== 'string' || entry.file === '') throw new Error('model icon manifest entries need a key and a file')
     if (seen.has(entry.key)) throw new Error('duplicate model icon key: ' + entry.key)
     seen.add(entry.key)
+    if (entry.vendorLabel !== undefined && (typeof entry.vendorLabel !== 'string' || entry.vendorLabel.trim() === '')) throw new Error('empty model vendor label for icon: ' + entry.key)
+    if (entry.vendorKey !== undefined && (typeof entry.vendorKey !== 'string' || entry.vendorKey === '' || entry.vendorKey === entry.key || entry.vendorLabel !== undefined)) throw new Error('invalid canonical model vendor for icon: ' + entry.key)
     if (typeof entry.upstreamPath !== 'string' || entry.upstreamPath === '' || typeof entry.modified !== 'boolean') throw new Error('model icon ' + entry.key + ' must record its upstream path and modification state')
     if (!present.has(entry.file)) throw new Error('model icon file is missing: ' + entry.file)
     present.delete(entry.file)
@@ -61,6 +63,8 @@ async function buildIconTable(pluginVersion) {
     icons.push({
       key: entry.key,
       label: typeof entry.label === 'string' && entry.label !== '' ? entry.label : entry.key,
+      ...(entry.vendorLabel === undefined ? {} : { vendorLabel: entry.vendorLabel }),
+      ...(entry.vendorKey === undefined ? {} : { vendorKey: entry.vendorKey }),
       providers: Array.isArray(entry.providers) ? entry.providers.map((value) => String(value).toLowerCase()) : [],
       prefixes: Array.isArray(entry.prefixes) ? entry.prefixes.map((value) => String(value).toLowerCase()) : [],
       exact: Array.isArray(entry.exact) ? entry.exact.map((value) => String(value).toLowerCase()) : [],
@@ -69,6 +73,10 @@ async function buildIconTable(pluginVersion) {
     })
   }
   if (present.size > 0) throw new Error('model icon files are not referenced by the manifest: ' + Array.from(present).sort().join(', '))
+  const byKey = new Map(icons.map((icon) => [icon.key, icon]))
+  for (const { key, vendorKey } of icons) {
+    if (vendorKey !== undefined && (!byKey.has(vendorKey) || byKey.get(vendorKey).vendorKey !== undefined)) throw new Error(key + ' must refer directly to a canonical model vendor icon: ' + vendorKey)
+  }
   return icons
 }
 

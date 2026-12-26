@@ -71,7 +71,7 @@ function makeHost(options) {
     liveResyncPending: new Set(), liveResyncTriggers: new Map(), liveResyncTimers: new Map(), liveResyncAttempts: new Map(), knownSessionIds: new Set(),
     sync: { sessionsRead: 0, sessionsRestoredFromLedger: 0, sessionsFailed: 0, sessionsSkippedByRevision: 0, sessionsTotal: 0, persistenceSnapshotsAvailable: false, lastCompletedAt: 0, lastErrorAt: 0, lastErrorCode: null, workspaceSyncRuns: 0, workspaceSyncAdded: 0, workspaceSyncRemoved: 0, workspaceSyncDeferred: 0 },
     disposed: false, aliases: {}, reconcileTimer: null, workspaceProbeTimer: null,
-    workspaceSyncTimer: null, baselineFallbackTimer: null, baselineRetryDelay: 1000,
+    workspaceSyncTimer: null, baselineRetryDelay: 1000,
   }
   function buildLease(sid, eventsFor) {
     let released = false
@@ -113,9 +113,8 @@ function makeHost(options) {
   const host = { state, services: {}, logs, disk, listeners, observations, workspaces, sourceCwds, root: options.root, makeLease: buildLease,
     ctx: {
       sessionQuery,
-      workspaceRegistry: { list: () => workspaces.slice() },
+      workspaceRegistry: { list: () => workspaces.slice(), ...options.workspaceRegistry },
       on(name, fn) { const list = listeners.get(name) || []; list.push(fn); listeners.set(name, list) },
-      timeout: yieldLoop,
     },
     markStatsChanged(kind = 'data') {
       state.statsRevision += 1
@@ -139,8 +138,9 @@ function makeHost(options) {
   }
   host.close = async () => {
     state.disposed = true
+    host.sessionSync.dispose()
     for (const timer of state.liveResyncTimers.values()) clearTimeout(timer)
-    for (const key of ['pricingSyncTimer', 'ledgerWriteTimer', 'baselineFallbackTimer', 'workspaceSyncTimer', 'reconcileTimer', 'workspaceProbeTimer']) if (state[key]) clearTimeout(state[key])
+    for (const key of ['pricingSyncTimer', 'ledgerWriteTimer', 'workspaceSyncTimer', 'reconcileTimer', 'workspaceProbeTimer']) if (state[key]) clearTimeout(state[key])
     await Promise.allSettled(Array.from(state.chains.values()))
     await host.ledger.drainLedgerWrites()
   }
@@ -248,6 +248,44 @@ async function assertFacts(host, expected) {
     }
   }
 }
+
+test('uses explicit membership when workspace environments share a directory', async (t) => {
+  const mainDirectory = 'C:/shared'
+  const workspaces = [
+    { id: 'w-one', defaultEnvironmentId: 'env-one', sessionIds: ['cross-directory'] },
+    { id: 'w-two', defaultEnvironmentId: 'env-two', sessionIds: ['same-directory'] },
+  ]
+  const host = await fixture(t, { workspaces, workspaceRegistry: {
+    environments: { mainDirectory: () => mainDirectory },
+  } })
+  host.sourceCwds.set('cross-directory', 'C:/elsewhere')
+  host.sourceCwds.set('same-directory', mainDirectory)
+  host.sourceCwds.set('unassigned', mainDirectory)
+  addSource(host, 'cross-directory', 7)
+  addSource(host, 'same-directory', 11)
+  addSource(host, 'unassigned', 101)
+  await host.sessionSync.runBaseline()
+  await settle(host)
+  await assertFacts(host, [
+    { sid: 'cross-directory', input: 7, wsId: 'w-one', cwd: 'C:/elsewhere' },
+    { sid: 'same-directory', input: 11, wsId: 'w-two', cwd: mainDirectory },
+  ])
+  assert.equal(host.state.wsMeta.get('w-one').path, mainDirectory)
+  assert.equal(host.state.wsMeta.get('w-two').path, mainDirectory)
+  assert.equal(host.disk.has('unassigned'), false)
+  assert.deepEqual(host.sessionSync.sessionIdsFromRecords(await host.ctx.sessionQuery.listSessions()),
+    new Set(['cross-directory', 'same-directory']))
+})
+
+test('cancels an outstanding baseline retry when the plugin is disposed', async (t) => {
+  const host = await fixture(t)
+  host.sessionSync.scheduleBaselineRetry()
+  assert.equal(host.state.baselineRetryScheduled, true)
+  await host.close()
+  await yieldLoop()
+  assert.equal(host.state.baselineRetryScheduled, false)
+  assert.equal(host.state.scan.started, false)
+})
 
 test('workspace discovery retries a single or repeated list failure with empty and nonempty baselines', async (t) => {
   for (const initial of [0, 3]) for (const failures of [1, 3]) await t.test(initial + '/' + failures, async (t) => {

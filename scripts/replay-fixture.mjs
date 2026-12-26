@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { apply } from '../lib/index.js'
 
@@ -40,6 +41,27 @@ function createHarness(fixture) {
   const routes = new Map()
   const listeners = new Map()
   const cleanups = []
+  // The replay checks recorded usage, not the live price catalog. Seed the
+  // normal storage API with auto-sync disabled so startup never waits on it.
+  const units = new Map()
+  const jsonBackend = {
+    kv: {
+      async open({ name, tables }) {
+        if (!units.has(name)) {
+          let global = name === 'all_usage_pricing' ? { pricing: { sync: { autoEnabled: false } } } : undefined
+          const rows = Object.fromEntries(tables.map((table) => [table, Object.create(null)]))
+          units.set(name, {
+            async loadAll() { return structuredClone({ global, tables: rows }) },
+            async setGlobal(value) { global = structuredClone(value) },
+            async putRecord(table, key, value) { rows[table][key] = structuredClone(value) },
+            async deleteRecord(table, key) { delete rows[table][key] },
+            async close() {},
+          })
+        }
+        return units.get(name)
+      },
+    },
+  }
   const webServer = {
     register(route) {
       routes.set(route.path, route.handler)
@@ -72,7 +94,9 @@ function createHarness(fixture) {
       return cleanup
     },
     get(name) {
-      return name === 'webServer' ? webServer : undefined
+      if (name === 'webServer') return webServer
+      if (name === 'storage') return { backend: { get: (name) => name === 'json' ? jsonBackend : undefined } }
+      return undefined
     },
   }
   return { ctx, routes, cleanups, listeners }
@@ -124,11 +148,12 @@ export async function runFixture(fixture) {
   apply(harness.ctx)
   try {
     let snapshot = null
-    for (let attempt = 0; attempt < 200; attempt += 1) {
+    const deadline = performance.now() + 5000
+    do {
       snapshot = await invoke(harness, '/api/all-usage')
       if (snapshot.status === 200 && snapshot.body.scan.done === true) break
-      await new Promise((resolvePromise) => setImmediate(resolvePromise))
-    }
+      await wait(5)
+    } while (performance.now() < deadline)
     assert.ok(snapshot && snapshot.body && snapshot.body.scan.done === true, 'fixture scan did not complete')
     const records = await invoke(harness, '/api/all-usage/records?start=' + fixture.query.start + '&end=' + fixture.query.end + '&utc=' + fixture.query.utc + '&limit=200')
     assert.equal(records.status, 200)

@@ -79,10 +79,12 @@ function createSlots(declared = SLOT_NAMES) {
   }
   return slots
 }
-function harness({ location = 'footer', declared = SLOT_NAMES } = {}) {
+function harness({ location = 'footer', declared = SLOT_NAMES, timerKey = 'timer' } = {}) {
   const slots = createSlots(declared), languageListeners = new Set(), effects = new Set()
   const storage = new Map([['dsh-all-usage.display-location', location]])
   const timer = { interval() {} }
+  const availableTimers = new Map(timerKey === null ? [] : [[timerKey, timer]])
+  const timerConsumers = new Map()
   let language = 'en'
   function UsageSidebarEntry() {}
   function UsagePanelHost() {}
@@ -99,8 +101,27 @@ function harness({ location = 'footer', declared = SLOT_NAMES } = {}) {
   }
   vm.runInNewContext(seatSource + '\nglobalThis.api = { plugin: exports, setDisplayLocation, listeners: displayLocationListeners }', context)
   const api = context.api
+  function setTimer(name, service) {
+    if (availableTimers.get(name) === service) return
+    const consumer = timerConsumers.get(name)
+    consumer?.dispose?.()
+    if (service === undefined) availableTimers.delete(name)
+    else availableTimers.set(name, service)
+    if (consumer) consumer.start()
+  }
   const ctx = {
-    get: name => ({ slots, timer })[name],
+    get: name => name === 'slots' ? slots : undefined,
+    inject([name], apply) {
+      assert.equal(timerConsumers.has(name), false)
+      const consumer = { dispose: null, start() {
+        consumer.dispose = null
+        const service = availableTimers.get(name)
+        if (service === undefined) return
+        apply({ get: key => key === name ? service : undefined, effect(callback) { consumer.dispose = callback() } })
+      } }
+      timerConsumers.set(name, consumer)
+      consumer.start()
+    },
     effect(callback) {
       const cleanup = callback()
       const dispose = () => { if (effects.delete(dispose)) cleanup() }
@@ -110,8 +131,13 @@ function harness({ location = 'footer', declared = SLOT_NAMES } = {}) {
   }
   return {
     slots, timer, api, effects, languageListeners, UsageSidebarEntry, UsagePanelHost, UsagePanelIcon,
+    setTimer,
     mount: () => api.plugin.apply(ctx),
-    unmount: () => { for (const dispose of [...effects]) dispose() },
+    unmount: () => {
+      for (const dispose of [...effects]) dispose()
+      for (const consumer of timerConsumers.values()) consumer.dispose?.()
+      timerConsumers.clear()
+    },
     choose: api.setDisplayLocation,
     language(next) { language = next; for (const callback of [...languageListeners]) callback() },
   }
@@ -150,7 +176,7 @@ test('entry seats follow the list/keyed contracts and forward host props through
   const h = harness({ location: 'both' })
   t.after(h.unmount)
   h.mount()
-  assert.deepEqual(Array.from(h.api.plugin.inject), ['timer', 'slots'])
+  assert.deepEqual(Array.from(h.api.plugin.inject), ['slots'])
   assert.equal(h.effects.size, 1)
   const footer = h.slots.entry(FOOTER), main = h.slots.entry(MAIN), row = h.slots.entry(ROW)
   assert.equal(footer.options.id, 'all-usage')
@@ -168,6 +194,30 @@ test('entry seats follow the list/keyed contracts and forward host props through
   assert.equal(main.component().type, h.UsagePanelHost)
   assert.equal(main.component().props.timerCtx, h.timer)
   assert.deepEqual(h.slots.events, ['add:' + FOOTER, 'add:' + MAIN, 'add:' + ROW])
+})
+
+test('entry seats use the available timer without duplicates and retain the modern preference', t => {
+  const h = harness({ location: 'both', timerKey: null })
+  h.mount()
+  t.after(h.unmount)
+  assert.deepEqual(h.slots.names(), [])
+  const modern = { interval() {} }
+  h.setTimer('std:timer', modern)
+  assertSeats(h, 'both')
+  const modernMain = h.slots.entry(MAIN)
+  assert.equal(modernMain.component().props.timerCtx, modern)
+  h.setTimer('timer', h.timer)
+  assert.equal(h.slots.entry(MAIN), modernMain, 'a legacy timer must not duplicate or replace modern seats')
+  h.setTimer('std:timer', undefined)
+  assertSeats(h, 'both')
+  assert.equal(h.slots.entry(MAIN).component().props.timerCtx, h.timer)
+  h.setTimer('timer', undefined)
+  assert.deepEqual(h.slots.names(), [])
+  h.setTimer('std:timer', modern)
+  assertSeats(h, 'both')
+  h.unmount()
+  assert.deepEqual(h.slots.names(), [])
+  assert.equal(h.slots.listenerCount(), 0)
 })
 
 test('all nine position transitions create only requested seats and equal values keep registrations', t => {

@@ -54,7 +54,7 @@ const React = {
 }
 const locale = new Function(localeHelperSource(source) + '\nreturn { pick, pickFormat }')()
 const { LineIcon, geometry } = new Function('React',
-  section('    const LINE_ICON_GEOMETRY =', '    // Model brand icons') + '\nreturn { LineIcon, geometry: LINE_ICON_GEOMETRY }',
+  section('    const LINE_ICON_GEOMETRY =', '    const MODEL_ICONS =') + '\nreturn { LineIcon, geometry: LINE_ICON_GEOMETRY }',
 )(React)
 const components = new Function('React', 'LineIcon', 'useUsageLanguage', 'useDisplayLocation', 'setDisplayLocation', 'uhWindowControlsInset',
   localeHelperSource(source) + '\n' +
@@ -176,8 +176,8 @@ test('provider and model filter descriptors feed their own icons into the real f
   }
 })
 
-test('the model donut title switches between model and provider semantics with its actual view', () => {
-  for (const [modelView, name, label] of [['route', 'model', 'Model Usage'], ['model', 'model', 'Model Usage'], ['provider', 'provider', 'Provider Usage']]) {
+test('the model donut title follows each mode’s grouping semantics', () => {
+  for (const [modelView, name, label] of [['route', 'model', 'Model Usage'], ['model', 'model', 'Model Usage'], ['provider', 'provider', 'Provider Usage'], ['vendor', 'model', 'Model Vendor Usage']]) {
     const element = evaluate(callContaining('MemoUsageDonutChart, {', { from: sourceIndex('      const modelDonutChart =') }), {
       MemoUsageDonutChart: Symbol('donut'), detailView: 'model', queryKey: 'q', liveQueryVersion: null, modelView, modelDonutItems: [], costDisplayOptions: { currency: 'USD', exchangeRate: null },
     })
@@ -187,6 +187,18 @@ test('the model donut title switches between model and provider semantics with i
     onlyIcon(title, name, 16)
     assert.equal(text(title), label)
   }
+})
+
+test('the fourth model view is discoverable and selects the vendor mode', () => {
+  const chosen = []
+  const controls = evaluate(callContaining("className: 'uh-range uh-model-views'"), { modelView: 'vendor', setModelView: (value) => chosen.push(value) })
+  assert.equal(controls.props.role, 'group')
+  assert.equal(controls.props['aria-label'], 'Model View Mode')
+  const buttons = nodes(controls).filter((node) => node.type === 'button')
+  assert.deepEqual(buttons.map(text), ['Combined View', 'By Model', 'By Provider', 'By Model Vendor'])
+  assert.deepEqual(buttons.map((button) => button.props['aria-pressed']), [false, false, false, true])
+  for (const button of buttons) button.props.onClick()
+  assert.deepEqual(chosen, ['route', 'model', 'provider', 'vendor'])
 })
 
 test('the model tab, detail title and official-model option all use the model icon', () => {

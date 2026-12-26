@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#互換性と既知の制限)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-18%20verified-4D6BFE)](#互換性と既知の制限)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ dsh plugin --profile web add github:ParticleLight/dsh-all-usage
 
 | DSH ランタイム | Node.js 対応 | 実際の Cordis smoke | 結論 |
 | --- | --- | --- | --- |
+| `0.4.0-rc.1`, `0.4.0-alpha.2`, `0.4.0-alpha.1` | `^24.22.3` | 合格（ローカルの Node 24.22.3 で実 Cordis の厳格なスモークテスト。ワークスペースの所属、台帳の永続化、分岐セッションを確認） | 記載のバージョンのみ検証済み。実行時のバージョン制限なし |
 | `0.3.0-rc.4` | `^24.22.3` | 合格（ローカルの Node 24.22.3 で厳格な実 Cordis smoke、Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1、実 Connection 層のアクセス許可を確認） | 実測済みかつ検証済み（この正確なバージョンのみ。実行時の許可範囲は設定しません） |
 | `0.3.0-rc.2` | `>=22 <25` | 合格（ローカルの Node 24 で厳格な実 Cordis smoke、Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0、実 Connection 層のアクセス許可を確認） | 実測済みかつ検証済み（この正確なバージョンのみ。実行時の許可範囲は設定しません） |
 | `0.2.2-rc.5` | `>=22 <25` | 合格（ローカルの実ソケット検証と厳格な Cordis smoke） | 実測済みかつ検証済み（この正確なバージョンのみ） |
@@ -299,29 +300,13 @@ npm run check:pack
 
 ## ステータスと更新
 
-現在の最新リリースは `v1.2.8`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8)｜npm：`npm i dsh-all-usage@1.2.8`）。開発とリリースの全履歴は [CHANGELOG.md](CHANGELOG.md) を参照。
+現在の最新リリースは `v1.2.9`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.9)｜npm：`npm i dsh-all-usage@1.2.9`）。開発とリリースの全履歴は [CHANGELOG.md](CHANGELOG.md) を参照。
 
-### 最新公開版: v1.2.8
+### 最新公開版: v1.2.9
 
-- **分岐時の二重集計を修正**：分岐したセッションと履歴を引き継ぐサブエージェントでは、新たな使用量だけを集計します。元ログの残る過去の記録は再スキャン時に補正します。
-- **日別トークン数のヒートマップ**：日ごとの合計で色分けします。凡例と期間選択は見出しに移動し、ホバーで正確な値を確認できます。
-- **価格同期の書き込みを削減**：同期失敗時や価格が変わらない場合にカタログ全体の再保存を避けます。DSH `0.3.0-rc.4` で動作確認済みです。
-
-### v1.2.7
-
-- **セッション使用量パネルを追加**：現在のセッションの合計トークン、キャッシュヒット率、モデル別使用量を確認できます。分布バーをホバーまたはフォーカスすると内訳を表示し、モデルにはブランドアイコンが付き、既定では使用量上位 3 件を表示、ほかは展開できます。
-- **モデル別キャッシュヒット率と相対使用量**：ヒット率をトークン数と並べて表示し、下の緑色の線はセッションで最も使用量の多いモデルを満線として使用量に比例します。
-- **DSH バージョンの参入障壁を撤廃**：`engines.dsh` や DSH のピア依存関係を宣言せず、実際の互換性はテスト記録に基づきます。利用可能なバージョンがバージョン範囲でブロックされなくなります。
-
-### v1.2.5
-
-- **3 つの表示位置と 8 種類の UI 言語**：サイドバー下部、左側のサイドバー、両方から選択でき、設定は記憶されます。
-- **人民元／米ドル表示**：DeepSeek の残高は中国語では CNY、ほかの 7 言語では USD で表示します。推定コストは CNY／USD を選択できます。換算は表示のみで、モデル単価と台帳コストは USD のままです。
-- **価格と為替レートをまとめて同期**：既定で初回に直ちに同期し、その後は 6 時間ごとに同期します。「今すぐ同期」で両方を更新し、保存済みのオフ設定は維持します。
-- **コストと履歴の更新を改善**：一時的なスキャン失敗を再試行でき、価格ルールの編集時に有効日時を保持し、過去のコスト更新の待機・失敗状態を表示します。
-- **互換性と表示を改善**：DSH 0.2.2-rc.5 に対応し、明暗テーマのデータ色を統一し、アイコンをラベルの意味に合わせました。
-
-完全なバージョン履歴は [CHANGELOG.md](CHANGELOG.md) を参照。
+- **モデル開発元別の使用量**：プロバイダーをまたいでモデルの使用量を開発元ごとに集計し、表・グラフ・CSV に反映します。
+- **日別トークンのヒートマップ**：1 日の総処理量が 2,500 万、5,000 万、7,500 万トークンに達するごとに色が濃くなります。0 の日は空欄で、1 億を超えても最も濃い色のままです。
+- **DSH `0.4.0-rc.1` に対応**：`0.4.0-alpha.2` への更新後に使用量を集計できない問題を修正しました。過去と新規の使用量を、セッションが実際に所属するワークスペースに計上します。
 
 ## コントリビュートと連絡先
 

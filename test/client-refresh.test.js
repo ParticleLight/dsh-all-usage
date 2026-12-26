@@ -126,7 +126,7 @@ test('hydrates shared tier schedules and preserves unsaved drafts after sync', (
 })
 
 test('passes the injected timer service into the sidebar dashboard', () => {
-  assert.match(source, /const timer = ctx\.get\('timer'\)/)
+  assert.match(source, /const timer = scope\.get\(name\)/)
   assert.match(source, /timerCtx: timer/)
   assert.doesNotMatch(source, /timerCtx: ctx/)
 })

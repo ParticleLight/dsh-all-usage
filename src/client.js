@@ -364,10 +364,8 @@ window.__ModuleLoader__.load({
       if (shape.circle !== undefined) shapes.push(React.createElement('circle', { key: 'c', cx: shape.circle.cx, cy: shape.circle.cy, r: shape.circle.r, ...base }))
       return React.createElement('svg', { className: 'uh-line-icon ' + (props.className || ''), width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true }, shapes)
     }
-    // Model brand icons are embedded by scripts/build-client.mjs at build time
-    // (data: URIs only, no runtime file or network access). The placeholder is
-    // replaced with the validated icon table; a plain source checkout keeps the
-    // neutral fallback dot.
+    // Brand metadata is embedded by the build; artwork is served on demand.
+    // Without the built table, the source checkout keeps the neutral fallback.
     const MODEL_ICONS = /* __MODEL_ICON_DATA__ */ null
     const MODEL_ICON_TABLE = Array.isArray(MODEL_ICONS) ? MODEL_ICONS : []
     const MODEL_ICON_BY_KEY = new Map(MODEL_ICON_TABLE.map((icon) => [icon.key, icon]))
@@ -459,35 +457,28 @@ window.__ModuleLoader__.load({
       }
       return null
     }
-    /**
-     * Resolve one row to a brand icon. Model namespaces win over the DSH
-     * provider name so reseller and gateway routes (openrouter, siliconflow,
-     * custom gateways) are attributed by the model they actually served; an
-     * unknown or conflicting row keeps the neutral fallback.
-     */
-    function resolveModelIcon(row) {
+    /** Resolve a badge from the served model, with an optional display-only provider fallback. */
+    function resolveModelIcon(row, modelOnly = false) {
       if (MODEL_ICON_TABLE.length === 0 || row === null || typeof row !== 'object') return null
       const actual = typeof row.actualModel === 'string' ? row.actualModel : ''
       const requested = typeof row.requestedModel === 'string' ? row.requestedModel : ''
       const label = typeof row.model === 'string' ? row.model : ''
-      const provider = typeof row.provider === 'string' ? row.provider : ''
+      const provider = !modelOnly && typeof row.provider === 'string' ? row.provider : ''
       const cacheKey = actual + '\u0000' + requested + '\u0000' + label + '\u0000' + provider
       if (MODEL_ICON_CACHE.has(cacheKey)) return MODEL_ICON_CACHE.get(cacheKey)
       const labelModel = label.includes(' / ') ? label.slice(label.indexOf(' / ') + 3) : label
-      // The served model decides the brand. When actualModel is present but
-      // unrecognised (a gateway's private model id), the row stays neutral
-      // instead of inheriting the requested model's brand: attributing an
-      // unknown model to OpenAI/DeepSeek would be a false claim.
-      let icon = actual !== '' ? iconForModel(actual) : iconForModel(requested)
-      if (icon === null && actual === '' && requested === '') {
-        const providerIcon = iconForProvider(provider)
-        const labelIcon = iconForModel(labelModel)
-        // A provider-only match must not contradict the model namespace.
-        icon = providerIcon !== null && (labelIcon === null || labelIcon === providerIcon) ? providerIcon : labelIcon
-      }
+      // An unrecognised served model must not inherit a brand from the request
+      // alias, the display label or the delivery channel.
+      let icon = iconForModel(actual || requested || labelModel)
+      if (icon === null && actual === '' && requested === '') icon = iconForProvider(provider)
       if (MODEL_ICON_CACHE.size >= MAX_MODEL_ICON_CACHE) MODEL_ICON_CACHE.clear()
       MODEL_ICON_CACHE.set(cacheKey, icon)
       return icon
+    }
+
+    function resolveModelVendor(row) {
+      const icon = resolveModelIcon(row, true)
+      return icon === null ? null : (MODEL_ICON_BY_KEY.get(icon.vendorKey ?? icon.key) ?? icon)
     }
     /** Icon for an aggregate row: only when every member maps to one brand. */
     function resolveAggregateModelIcon(rows) {
@@ -1608,12 +1599,12 @@ window.__ModuleLoader__.load({
     }
     // Four intensities for a day's total processed tokens (input, output,
     // cache reads/writes and reasoning), independent of the number of turns.
-    // Start at any positive usage, then deepen at 1M, 10M and 100M tokens.
+    // Step by 25M up to the darkest band; higher totals keep that shade.
     function levelOf(tokens) {
       if (!Number.isFinite(tokens) || tokens <= 0) return 0
-      if (tokens >= 100_000_000) return 4
-      if (tokens >= 10_000_000) return 3
-      if (tokens >= 1_000_000) return 2
+      if (tokens >= 75_000_000) return 4
+      if (tokens >= 50_000_000) return 3
+      if (tokens >= 25_000_000) return 2
       return 1
     }
     // One accent colour, four strengths: the mix keeps the ramp readable on the
@@ -2055,26 +2046,32 @@ window.__ModuleLoader__.load({
       const model = modelViewKey(structuredModel || fallbackModel) || unknownModel
       return { provider, model }
     }
-    function aggregateModelRows(rows, view, unknownProvider, unknownModel) {
+    function aggregateModelRows(rows, view, unknownProvider, unknownModel, unknownVendor) {
       if (view === 'route') return rows.slice()
       const grouped = new Map()
-      const members = new Map()
+      const byVendor = view === 'vendor'
+      const members = view === 'model' ? new Map() : null
       for (const row of rows) {
-        const parts = modelParts(row, unknownProvider, unknownModel)
-        const key = view === 'model' ? parts.model : parts.provider
+        const parts = byVendor ? null : modelParts(row, unknownProvider, unknownModel)
+        const vendor = byVendor ? resolveModelVendor(row) : null
+        const key = byVendor ? (vendor?.key ?? null) : view === 'model' ? parts.model : parts.provider
         let item = grouped.get(key)
-        if (item === undefined) { item = { model: key, provider: view === 'provider' ? key : parts.provider, calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, cost: emptyCostAggregate() }; grouped.set(key, item); members.set(key, []) }
-        members.get(key).push(row)
+        if (item === undefined) {
+          const label = byVendor ? (vendor?.vendorLabel ?? vendor?.label ?? unknownVendor) : key
+          // A service provider never inherits the brand of a model it resells.
+          const icon = view === 'provider' ? iconForProvider(key) : vendor
+          item = { model: label, provider: parts?.provider ?? null, iconKey: icon?.key ?? null, calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, cost: emptyCostAggregate() }
+          if (byVendor) item.identityKey = 'vendor:' + (key ?? '')
+          grouped.set(key, item)
+          if (members !== null) members.set(key, [])
+        }
+        if (members !== null) members.get(key).push(row)
         item.calls += row.calls; item.input += row.input; item.output += row.output; item.cacheRead += row.cacheRead; item.cacheWrite += row.cacheWrite; item.reasoning += row.reasoning
         addCostAggregate(item.cost, row.cost)
       }
-      // Provider aggregates are attributed by the provider name alone, so a
-      // reseller or gateway (which serves many vendors) never inherits a model
-      // brand. Model aggregates only carry a brand when every member maps to
-      // the same one; mixed attribution keeps the neutral fallback.
-      for (const [key, item] of grouped) {
-        const icon = view === 'provider' ? iconForProvider(key) : resolveAggregateModelIcon(members.get(key))
-        item.iconKey = icon === null ? null : icon.key
+      // Same-name models only carry a badge when all routes agree.
+      if (members !== null) {
+        for (const [key, item] of grouped) item.iconKey = resolveAggregateModelIcon(members.get(key))?.key ?? null
       }
       return Array.from(grouped.values())
     }
@@ -3466,6 +3463,8 @@ body:not([data-ds-dark-theme]) .uh-trend-tooltip-label, body:not([data-ds-dark-t
 .uh-range { padding:2px; gap:2px; border:0; border-radius:9px; background:color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent); overflow:visible; }
 .uh-range button, .uh-range button + button { min-height:28px; border:0; border-radius:7px; padding:4px 10px; }
 .uh-range button.uh-on { background:var(--dsw-alias-bg-layer-1); box-shadow:0 1px 3px rgba(0,0,0,.16); }
+.uh-model-views { flex-wrap:wrap; max-width:100%; min-width:0; }
+.uh-model-views > button { max-width:100%; overflow-wrap:anywhere; }
 .uh-refresh { min-height:30px; border:0; border-radius:15px; padding:5px 12px; display:inline-flex; align-items:center; justify-content:center; gap:6px; background:color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-brand-primary); font-weight:600; }
 .uh-line-icon { flex:none; }
 .uh-icon-button { width:30px; padding:0; }
@@ -4173,7 +4172,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
         if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
         const state = {}
         if (['logs', 'model', 'workspace'].includes(value.detailView)) state.detailView = value.detailView
-        if (['route', 'model', 'provider'].includes(value.modelView)) state.modelView = value.modelView
+        if (['route', 'model', 'provider', 'vendor'].includes(value.modelView)) state.modelView = value.modelView
         if (['today', '7d', '30d', '90d', 'month', 'all'].includes(value.range)) state.range = value.range
         if (HEATMAP_SPAN_KEYS.includes(value.heatmapSpan)) state.heatmapSpan = value.heatmapSpan
         if (value.trendChart === 'bar' || value.trendChart === 'line') state.trendChart = value.trendChart
@@ -4798,7 +4797,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       const animatedRequests = useCountUp(requestCount, timer)
       const wsTotal = (w) => w.input + w.output + w.cacheRead + w.cacheWrite + w.reasoning
       const rows = React.useMemo(() => (Array.isArray(agg.perWs) ? agg.perWs : []).slice().sort((a, b) => wsTotal(b) - wsTotal(a)), [agg.perWs])
-      const modelRows = React.useMemo(() => aggregateModelRows(agg.perModel || [], modelView, tr('未知供应商', 'Unknown provider'), tr('未知模型', 'Unknown model')).sort((a, b) => wsTotal(b) - wsTotal(a)), [agg.perModel, modelView, language])
+      const modelRows = React.useMemo(() => aggregateModelRows(agg.perModel || [], modelView, tr('未知供应商', 'Unknown provider'), tr('未知模型', 'Unknown model'), tr('未知厂商', 'Unknown model vendor')).sort((a, b) => wsTotal(b) - wsTotal(a)), [agg.perModel, modelView, language])
       const workspaces = stats && Array.isArray(stats.workspaces) ? stats.workspaces : []
       const aliases = stats && stats.aliases && typeof stats.aliases === 'object' ? stats.aliases : {}
       const filterOptions = React.useMemo(() => {
@@ -5502,11 +5501,11 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
         )
       })
 
-      const modelViewLabel = modelView === 'route' ? tr('混合查看', 'Combined View') : modelView === 'model' ? tr('按模型合并', 'Grouped by Model') : tr('按供应商汇总', 'Grouped by Provider')
-      const modelColumnLabel = modelView === 'route' ? tr('供应商 / 模型', 'Provider / Model') : modelView === 'model' ? tr('模型', 'Model') : tr('供应商', 'Provider')
+      const modelViewLabel = modelView === 'route' ? tr('混合查看', 'Combined View') : modelView === 'model' ? tr('按模型合并', 'Grouped by Model') : modelView === 'provider' ? tr('按供应商汇总', 'Grouped by Provider') : tr('按模型厂商', 'By Model Vendor')
+      const modelColumnLabel = modelView === 'route' ? tr('供应商 / 模型', 'Provider / Model') : modelView === 'model' ? tr('模型', 'Model') : modelView === 'provider' ? tr('供应商', 'Provider') : tr('模型厂商', 'Model Vendor')
       const modelDonutChart = detailView !== 'model' || modelRows.length === 0 ? null : React.createElement(MemoUsageDonutChart, {
         key: 'model-donut-' + detailView + ':' + queryKey + ':' + (liveQueryVersion || 'query') + ':' + modelView,
-        title: modelView === 'provider' ? tr('供应商用量', 'Provider Usage') : tr('模型用量', 'Model Usage'),
+        title: modelView === 'provider' ? tr('供应商用量', 'Provider Usage') : modelView === 'vendor' ? tr('模型厂商用量', 'Model Vendor Usage') : tr('模型用量', 'Model Usage'),
         icon: modelView === 'provider' ? 'provider' : 'model',
         language,
         items: modelDonutItems,
@@ -6397,9 +6396,9 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
           detailView === 'model' ? React.createElement('div', { className: 'uh-panel uh-ios-list-panel' },
             React.createElement('div', { className: 'uh-hm-head' },
               React.createElement('h3', { className: 'uh-tbl-title uh-title-with-icon', style: { margin: 0 } }, React.createElement(LineIcon, { name: 'model', size: 16 }), pickFormat(language, '模型用量明细（{range}）', 'Model Usage Details ({range})', { range: rangeLabel })),
-              React.createElement('div', { className: 'uh-range' },
-                [['route', tr('混合查看', 'Combined View')], ['model', tr('按模型', 'By Model')], ['provider', tr('按供应商', 'By Provider')]].map((entry) => React.createElement('button', {
-                  key: entry[0], className: modelView === entry[0] ? 'uh-on' : '', onClick: () => setModelView(entry[0]),
+              React.createElement('div', { className: 'uh-range uh-model-views', role: 'group', 'aria-label': tr('模型查看模式', 'Model View Mode') },
+                [['route', tr('混合查看', 'Combined View')], ['model', tr('按模型', 'By Model')], ['provider', tr('按供应商', 'By Provider')], ['vendor', tr('按模型厂商', 'By Model Vendor')]].map((entry) => React.createElement('button', {
+                  key: entry[0], type: 'button', 'aria-pressed': modelView === entry[0], className: modelView === entry[0] ? 'uh-on' : '', onClick: () => setModelView(entry[0]),
                 }, entry[1])),
               ),
             ),
@@ -6422,7 +6421,9 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
                   modelElements,
                 ),
               ),
-            React.createElement('div', { className: 'uh-note', style: { marginTop: 10 } }, pickFormat(language, '{label}：混合查看按“供应商 / 模型”区分；按模型会跨供应商合并同名模型；按供应商则汇总其全部模型。缺少路由信息的历史记录会归为“未知”。', '{label}: Combined View distinguishes “Provider / Model”; By Model merges identically named models across providers; By Provider aggregates all of a provider’s models. Historical records without routing information are grouped as “Unknown.”', { label: modelViewLabel })),
+            React.createElement('div', { className: 'uh-note', style: { marginTop: 10 } }, modelView === 'vendor'
+              ? tr('同一模型厂商的用量跨供应商汇总；无法识别厂商的模型单独归类。', 'Models from the same vendor are grouped across providers. Models without an identifiable vendor are grouped separately.')
+              : pickFormat(language, '{label}：混合查看按“供应商 / 模型”区分；按模型会跨供应商合并同名模型；按供应商则汇总其全部模型。缺少路由信息的历史记录会归为“未知”。', '{label}: Combined View distinguishes “Provider / Model”; By Model merges identically named models across providers; By Provider aggregates all of a provider’s models. Historical records without routing information are grouped as “Unknown.”', { label: modelViewLabel })),
           ) : null,
           detailView === 'workspace' ? React.createElement('div', { className: 'uh-panel uh-ios-list-panel' },
             React.createElement('h3', { className: 'uh-tbl-title uh-title-with-icon' }, React.createElement(LineIcon, { name: 'folder', size: 16 }), pickFormat(language, '工作区明细（{range}）', 'Workspace Details ({range})', { range: rangeLabel })),
@@ -6909,11 +6910,44 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       }
     }
 
-    exports.inject = ['timer', 'slots']
+    function installUsageWhenTimerReady(ctx, slots) {
+      const timers = new Map()
+      let activeTimer
+      let disposeSeats = null
+      let stopped = false
+      function syncTimer() {
+        if (stopped) return
+        const timer = timers.get('std:timer') ?? timers.get('timer')
+        if (timer === activeTimer) return
+        disposeSeats?.()
+        activeTimer = timer
+        disposeSeats = timer === undefined ? null : installUsageSeats(slots, timer)
+      }
+      // Cordis requires every declared dependency. Watch the two generations
+      // independently rather than requiring both services to be present.
+      for (const name of ['std:timer', 'timer']) {
+        ctx.inject([name], (scope) => {
+          const timer = scope.get(name)
+          scope.effect(() => {
+            timers.set(name, timer)
+            syncTimer()
+            return () => {
+              timers.delete(name)
+              syncTimer()
+            }
+          }, 'all-usage: ' + name)
+        })
+      }
+      return () => {
+        stopped = true
+        disposeSeats?.()
+      }
+    }
+
+    exports.inject = ['slots']
     exports.apply = (ctx) => {
       const slots = ctx.get('slots')
-      const timer = ctx.get('timer')
-      if (slots === undefined || timer === undefined) return
+      if (slots === undefined) return
       // DSH's Language row decides the panel's first-entry language (see
       // storedLanguage). Only the scope is remembered here: the locale runtime is read
       // lazily and once, because a client plugin may apply before it is provided, and
@@ -6923,7 +6957,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       // left panel or mirror it in both. Seats therefore live on the plugin effect:
       // installUsageSeats registers and releases them as the preference and the host's
       // slots change, and the effect tears every remaining seat down on unload.
-      ctx.effect(() => installUsageSeats(slots, timer), 'all-usage: entry seats')
+      ctx.effect(() => installUsageWhenTimerReady(ctx, slots), 'all-usage: entry seats')
     }
     return module.exports;
   }

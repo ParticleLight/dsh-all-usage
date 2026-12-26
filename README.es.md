@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#compatibilidad-y-limitaciones-conocidas)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-18%20verified-4D6BFE)](#compatibilidad-y-limitaciones-conocidas)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ Este es un paquete de plugin comunitario de DSH estándar, con un manifiesto `ds
 
 | Runtime de DSH | Compatibilidad con Node.js | Prueba de humo real de Cordis | Conclusión |
 | --- | --- | --- | --- |
+| `0.4.0-rc.1`, `0.4.0-alpha.2`, `0.4.0-alpha.1` | `^24.22.3` | Superado (prueba de humo local con Cordis real en Node 24.22.3; pertenencia al espacio de trabajo, persistencia del registro y sesiones bifurcadas) | Solo se verificaron estas versiones exactas; sin restricción de versión en tiempo de ejecución |
 | `0.3.0-rc.4` | `^24.22.3` | Superado (smoke estricto de Cordis real localmente en Node 24.22.3; Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1; admisión real de Connection) | Probado y verificado (solo esta versión exacta; no se establece una restricción de versión en tiempo de ejecución) |
 | `0.3.0-rc.2` | `>=22 <25` | Superado (smoke estricto de Cordis real localmente en Node 24; Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0; admisión real de Connection) | Probado y verificado (solo esta versión exacta; no se establece una restricción de versión en tiempo de ejecución) |
 | `0.2.2-rc.5` | `>=22 <25` | Superado (pruebas locales con sockets reales y smoke estricto de Cordis) | Probado y verificado (solo esta versión exacta) |
@@ -299,29 +300,13 @@ npm run check:pack
 
 ## Estado y actualizaciones
 
-La última versión publicada es `v1.2.8` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8) | npm: `npm i dsh-all-usage@1.2.8`). Consulta [CHANGELOG.md](CHANGELOG.md) para el historial completo de desarrollo y versiones.
+La última versión publicada es `v1.2.9` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.9) | npm: `npm i dsh-all-usage@1.2.9`). Consulta [CHANGELOG.md](CHANGELOG.md) para el historial completo de desarrollo y versiones.
 
-### Última versión publicada: v1.2.8
+### Última versión publicada: v1.2.9
 
-- **Sin duplicados al bifurcar sesiones**: las bifurcaciones y los subagentes con historial heredado solo contabilizan el uso nuevo. Al volver a analizar los registros se corrigen los datos anteriores si se conservan los originales.
-- **Mapa de calor por tokens diarios**: el color refleja el total diario. La leyenda y los intervalos pasan al encabezado; al pasar el cursor se muestra la cifra exacta.
-- **Menos escrituras al sincronizar precios**: se evita reescribir todo el catálogo si falla la sincronización o los precios no cambian. Probado con DSH `0.3.0-rc.4`.
-
-### v1.2.7
-
-- **Nuevo panel de uso de la sesión**: consulta los tokens totales, la tasa de acierto de caché y el uso por modelo de la sesión actual. Al pasar el cursor o enfocar la barra de distribución se ve el desglose; los modelos llevan iconos de marca, los tres más usados se muestran por defecto y el resto se puede desplegar.
-- **Tasa de acierto de caché y uso relativo por modelo**: la tasa aparece junto al recuento de tokens y la línea verde inferior usa como máximo el modelo más usado de la sesión, con una longitud proporcional al uso.
-- **Sin umbral de versión de DSH**: no se declaran `engines.dsh` ni dependencias peer de DSH; la compatibilidad real se respalda con los registros de prueba para que una versión utilizable no quede bloqueada por un intervalo.
-
-### v1.2.5
-
-- **Tres ubicaciones y ocho idiomas de interfaz**: elige la parte inferior de la barra lateral, la barra lateral izquierda o ambas; la elección se recuerda.
-- **Visualización en CNY/USD**: el saldo de DeepSeek se muestra en CNY en chino y en USD en los otros siete idiomas; el costo estimado permite elegir CNY o USD. La conversión solo afecta a la visualización; las tarifas y los costos del libro mayor siguen en USD.
-- **Una sincronización para precios y tipos de cambio**: activada por defecto, se ejecuta de inmediato la primera vez y después cada 6 horas; «Sincronizar ahora» actualiza ambos y se conserva una desactivación guardada.
-- **Actualizaciones de costo e historial más fiables**: se pueden reintentar fallos temporales del escaneo, las reglas de precio conservan sus fechas de vigencia al editarlas y se muestran las actualizaciones de costos históricos pendientes o fallidas.
-- **Mejoras de compatibilidad y visualización**: compatibilidad con DSH 0.2.2-rc.5, colores de datos uniformes en los temas claro y oscuro e iconos acordes con sus etiquetas.
-
-Consulta [CHANGELOG.md](CHANGELOG.md) para el historial completo de versiones.
+- **Uso por empresa desarrolladora**: la tabla, el gráfico y la exportación a CSV agrupan el uso de los modelos de cada empresa, independientemente del proveedor.
+- **Mapa de calor por tokens diarios**: el color se intensifica al alcanzar 25, 50 y 75 millones de tokens procesados al día. Con 0 tokens la celda queda en blanco; por encima de 100 millones se mantiene el tono más oscuro.
+- **Compatibilidad con DSH `0.4.0-rc.1`**: se corrige el registro de uso tras actualizar a `0.4.0-alpha.2`. El uso histórico y el nuevo se asignan al espacio de trabajo al que pertenece cada sesión.
 
 ## Contribuir y contacto
 

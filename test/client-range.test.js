@@ -802,7 +802,7 @@ test('heatmap levels start at the documented daily processed-token thresholds', 
   assert.equal(levelOf(NaN), 0)
   assert.equal(levelOf(Infinity), 0)
   // Each threshold is inclusive; one token below stays in the previous level.
-  assert.deepEqual([1, 999999, 1000000, 9999999, 10000000, 99999999, 100000000, 10000000000].map(levelOf), [1, 1, 2, 2, 3, 3, 4, 4])
+  assert.deepEqual([1, 24_999_999, 25_000_000, 49_999_999, 50_000_000, 74_999_999, 75_000_000, 100_000_000, 100_000_001].map(levelOf), [1, 1, 2, 2, 3, 3, 4, 4, 4])
 })
 
 test('heatmap shading uses total processed tokens for the selected scope, never turns or partial token kinds', () => {
@@ -825,9 +825,9 @@ test('heatmap shading uses total processed tokens for the selected scope, never 
   assert.equal(heatmapTokensOf(scoped, 'ws-a', true), 100)
   assert.equal(levelOf(heatmapTokensOf(scoped, 'ws-a', true)), 1)
   // Changing turns alone, or only the kinds omitted by the old tooltip, cannot change the shade.
-  assert.equal(levelOf(heatmapTokensOf(row, null, false)), 3)
-  assert.equal(levelOf(heatmapTokensOf({ ...row, turns: 9999 }, null, false)), 3)
-  assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 1, tokens: { reasoning: 1000000 } }, null, false)), 2)
+  assert.equal(levelOf(heatmapTokensOf(row, null, false)), 4)
+  assert.equal(levelOf(heatmapTokensOf({ ...row, turns: 9999 }, null, false)), 4)
+  assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 1, tokens: { reasoning: 25_000_000 } }, null, false)), 2)
   assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 100, tokens: { cacheWrite: 100000000 } }, null, false)), 4)
   assert.equal(heatmapTokensOf(undefined, null, false), 0)
   assert.deepEqual(plain(heatmapTokenValues({ tokens: { input: NaN, output: '10' } }, null, false)), { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 })

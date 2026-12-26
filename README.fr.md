@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#compatibilité-et-limitations-connues)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-18%20verified-4D6BFE)](#compatibilité-et-limitations-connues)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ Il s'agit d'un paquet de plugin communautaire DSH standard, avec un manifeste `d
 
 | Runtime DSH | Prise en charge de Node.js | Smoke Cordis réel | Conclusion |
 | --- | --- | --- | --- |
+| `0.4.0-rc.1`, `0.4.0-alpha.2`, `0.4.0-alpha.1` | `^24.22.3` | Réussi (test local strict avec le vrai Cordis sous Node 24.22.3 ; appartenance à l’espace de travail, persistance du registre et sessions dérivées) | Seules ces versions exactes sont vérifiées ; pas de restriction de version à l’exécution |
 | `0.3.0-rc.4` | `^24.22.3` | Réussi (smoke Cordis réel strict localement sur Node 24.22.3 ; Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1 ; admission réelle via Connection) | Testé et vérifié (cette version exacte uniquement ; aucune plage d’admission à l’exécution n’est définie) |
 | `0.3.0-rc.2` | `>=22 <25` | Réussi (smoke Cordis réel strict localement sur Node 24 ; Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0 ; admission réelle via Connection) | Testé et vérifié (cette version exacte uniquement ; aucune plage d’admission à l’exécution n’est définie) |
 | `0.2.2-rc.5` | `>=22 <25` | Réussi (tests locaux avec de vrais sockets et smoke Cordis strict) | Testé et vérifié (cette version exacte uniquement) |
@@ -299,29 +300,13 @@ npm run check:pack
 
 ## État et mises à jour
 
-La dernière version publiée est `v1.2.8` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8) | npm : `npm i dsh-all-usage@1.2.8`). Voir [CHANGELOG.md](CHANGELOG.md) pour l'historique complet du développement et des versions.
+La dernière version publiée est `v1.2.9` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.9) | npm : `npm i dsh-all-usage@1.2.9`). Voir [CHANGELOG.md](CHANGELOG.md) pour l'historique complet du développement et des versions.
 
-### Dernière version publiée : v1.2.8
+### Dernière version publiée : v1.2.9
 
-- **Fin du double comptage dans les sessions dérivées** : les sessions et sous-agents qui héritent d’un historique ne comptent que leur propre consommation. Une nouvelle analyse corrige les données antérieures si les journaux sources existent encore.
-- **Carte thermique par nombre quotidien de tokens** : la couleur indique le total du jour. La légende et les périodes passent dans l’en-tête ; survolez une case pour voir le total exact.
-- **Moins d’écritures lors de la synchronisation des prix** : le catalogue complet n’est plus systématiquement réécrit en cas d’échec ou de prix inchangés. Testé avec DSH `0.3.0-rc.4`.
-
-### v1.2.7
-
-- **Nouveau panneau d’utilisation de la session** : consultez les tokens totaux, le taux de succès du cache et l’utilisation par modèle de la session en cours. Survolez ou focalisez la barre de répartition pour le détail ; les modèles ont des icônes de marque, les trois plus utilisés s’affichent par défaut et les autres se déploient.
-- **Taux de succès du cache et utilisation relative par modèle** : le taux est placé à côté du nombre de tokens et la ligne verte en dessous prend le modèle le plus utilisé de la session comme référence pleine, proportionnellement à son utilisation.
-- **Plus de seuil de version DSH** : `engines.dsh` et les dépendances pair DSH ne sont plus déclarés ; la compatibilité réelle s’appuie sur les tests pour ne plus bloquer une version utilisable à cause d’une plage de versions.
-
-### v1.2.5
-
-- **Trois emplacements et huit langues d’interface** : choisissez le bas de la barre latérale, la barre latérale gauche ou les deux ; votre choix est mémorisé.
-- **Affichage en CNY/USD** : le solde DeepSeek s’affiche en CNY en chinois et en USD dans les sept autres langues ; le coût estimé peut s’afficher en CNY ou en USD. La conversion concerne uniquement l’affichage ; les tarifs et les coûts du registre restent en USD.
-- **Une synchronisation pour les prix et les taux de change** : activée par défaut, immédiatement au premier usage puis toutes les 6 heures ; « Synchroniser maintenant » met les deux à jour et une désactivation enregistrée est conservée.
-- **Mises à jour des coûts et de l’historique plus fiables** : les échecs temporaires d’analyse peuvent être retentés, les règles tarifaires conservent leur date d’effet après modification et les mises à jour des coûts historiques en attente ou en échec sont signalées.
-- **Compatibilité et affichage améliorés** : prise en charge de DSH 0.2.2-rc.5, couleurs de données alignées entre les thèmes clair et sombre et icônes cohérentes avec leurs libellés.
-
-Voir [CHANGELOG.md](CHANGELOG.md) pour l'historique complet des versions.
+- **Utilisation par développeur de modèles** : le tableau, le graphique et l’export CSV regroupent l’utilisation des modèles d’un même développeur, quel que soit le fournisseur.
+- **Carte thermique des tokens traités par jour** : la teinte s’assombrit à 25, 50 et 75 millions de tokens. La case reste vide à 0 et conserve la teinte la plus sombre au-delà de 100 millions.
+- **Prise en charge de DSH `0.4.0-rc.1`** : le suivi de l’utilisation fonctionne de nouveau après la mise à niveau vers `0.4.0-alpha.2`. Les données d’utilisation historiques et nouvelles sont rattachées à l’espace de travail auquel appartient réellement chaque session.
 
 ## Contribution et contact
 

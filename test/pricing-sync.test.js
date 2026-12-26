@@ -65,7 +65,7 @@ function fixture({ raw = {}, stored = raw, syncStored = null, waitForLoad = null
     pricingUnit: storage ? pricingUnit : null, pricingSyncUnit: null, kvUnit: null, ledgerUnit: null,
     usageByStep: new Map(), perSession: new Map(), totals: { cost: pricing.createCostAccumulator() },
     dataRevision: 0, pricingRevision: 0,
-    reconcileTimer: null, baselineFallbackTimer: null, ledgerWriteTimer: null,
+    reconcileTimer: null, ledgerWriteTimer: null,
     liveResyncTimers: new Map(), liveResyncAttempts: new Map(), liveResyncPending: new Set(),
     liveResyncTriggers: new Set(), chains: new Map(),
   }
@@ -78,6 +78,7 @@ function fixture({ raw = {}, stored = raw, syncStored = null, waitForLoad = null
     } } }) } } } : {},
     aggregation: { coerceIdentity: value => value, resolveCurrentPricing: identity => pricing.resolvePricing(identity, state.pricingState) },
     ledger: { async drainLedgerWrites() {} },
+    sessionSync: { dispose() {} },
     exchangeRate: {
       async fetchExchangeRate(force) {
         exchangeRateCalls.push(force)

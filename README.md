@@ -7,7 +7,7 @@
 [![stars](https://img.shields.io/github/stars/ParticleLight/dsh-all-usage?label=stars&logo=github)](https://github.com/ParticleLight/dsh-all-usage/stargazers)
 [![license](https://img.shields.io/github/license/ParticleLight/dsh-all-usage?label=license&color=green)](LICENSE)
 [![CI](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml/badge.svg)](https://github.com/ParticleLight/dsh-all-usage/actions/workflows/ci.yml)
-[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-15%20verified-4D6BFE)](#兼容性与已知限制)
+[![DSH runtime compatibility](https://img.shields.io/badge/DSH%20runtime-18%20verified-4D6BFE)](#兼容性与已知限制)
 [![status](https://img.shields.io/badge/status-stable-brightgreen)](https://github.com/ParticleLight/dsh-all-usage/releases)
 
 [中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md) · [Português](README.pt.md)
@@ -124,6 +124,7 @@ dsh plugin --profile web add github:ParticleLight/dsh-all-usage
 
 | DSH runtime | Node.js 支持 | 真实 Cordis smoke | 结论 |
 | --- | --- | --- | --- |
+| `0.4.0-rc.1`, `0.4.0-alpha.2`, `0.4.0-alpha.1` | `^24.22.3` | 通过（本机 Node 24.22.3，真实 Cordis 隔离烟测；工作区归属、账本写入和分叉会话） | 仅验证所列精确版本；不设置版本准入门槛 |
 | `0.3.0-rc.4` | `^24.22.3` | 通过（本机 Node 24.22.3 严格真实 Cordis smoke；Cordis 4.2.1 / loader 1.2.1 / timer 1.3.1；真实 Connection 准入） | 已实测、已验证（仅此精确版本；不设置版本准入门槛） |
 | `0.3.0-rc.2` | `>=22 <25` | 通过（本机 Node 24 严格真实 Cordis smoke；Cordis 4.2.0 / loader 1.2.0 / timer 1.3.0；真实 Connection 准入） | 已实测、已验证（仅此精确版本；不设置版本准入门槛） |
 | `0.2.2-rc.5` | `>=22 <25` | 通过（本机真实 socket 与严格 Cordis smoke） | 已实测、已验证（仅此精确版本） |
@@ -298,29 +299,13 @@ npm run check:pack
 
 ## 状态与更新
 
-当前最新发布版本为 `v1.2.8`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.8)｜npm：`npm i dsh-all-usage@1.2.8`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前最新发布版本为 `v1.2.9`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.9)｜npm：`npm i dsh-all-usage@1.2.9`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-### 最近发布：v1.2.8
+### 最近发布：v1.2.9
 
-- **修复分叉重复计量**：分叉会话和继承历史的子代理只统计自身新增用量。重新扫描会纠正仍有源日志的旧记录。
-- **热力图改按每日 Token 总量着色**：图例和时间档位移到标题行，悬停可查看精确用量。
-- **减少价格同步写入**：同步失败或价格不变时避免重写整份目录。已验证 DSH `0.3.0-rc.4`。
-
-### v1.2.7
-
-- **新增会话用量面板**：查看当前会话的总 Token、缓存命中率和各模型用量；悬停或聚焦分布条可查看各类占比，模型带品牌图标并默认展示用量最高的 3 个，其余可展开。
-- **每个模型显示缓存命中率和相对用量**：命中率与 Token 并列显示，下方绿色用量线以本会话用量最高的模型为满线，其余按用量比例缩短。
-- **不再设置 DSH 版本准入门槛**：不声明 `engines.dsh` 或 DSH 对等依赖，实际兼容性以测试记录为准，可用版本不再因版本范围被拦截。
-
-### v1.2.5
-
-- **三种显示位置、八种界面语言**：可选底侧边栏、左侧边栏或均显示，选择会记住。
-- **人民币／美元显示**：DeepSeek 余额中文显示人民币，其他七种语言显示美元；估算成本可选 CNY 或 USD，换算仅影响显示，模型价格与账本成本仍为 USD。
-- **价格与汇率统一同步**：默认首次立即同步、此后每 6 小时同步；「立即同步」同时更新两者，已保存的关闭设置保持不变。
-- **成本与历史更新更可靠**：临时扫描失败可重试，编辑价格规则保留生效时间，历史成本更新的等待与失败状态清晰可见。
-- **兼容与显示改进**：支持 DSH 0.2.2-rc.5，统一明暗主题的数据颜色，并让图标与文字含义一致。
-
-完整版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+- **按模型厂商汇总**：跨服务供应商合计同一厂商的模型用量，表格、图表和 CSV 同步展示。
+- **热力图按日总处理量着色**：达到 2,500 万、5,000 万、7,500 万 Token 时逐档加深；0 留空，超过 1 亿仍为最深色。
+- **支持 DSH `0.4.0-rc.1`**：修复升级至 `0.4.0-alpha.2` 后的用量统计；历史和新增用量均计入会话实际所属的工作区。
 
 ## 反馈、贡献与联系
 
