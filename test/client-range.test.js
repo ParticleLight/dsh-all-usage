@@ -385,7 +385,7 @@ test('summarises a long trend range into calendar buckets with a bounded point c
   const fullWeek = threeYears.find((row) => row.bucket.days === 7)
   assert.equal(fullWeek.bucket.granularity, 'week')
   assert.equal(fullWeek.tokens.input, 70)
-  assert.equal(fullWeek.total, 7 * (10 + 20 + 30 + 40 + 50))
+  assert.equal(fullWeek.total, 7 * (10 + 20 + 30 + 40))
 
   const fiveYears = buildTrendRows(trendSeries('2021-10-13', '2026-10-11'), { start: '2021-10-13', end: '2026-10-11' }, true)
   assert.ok(fiveYears.length <= 180)
@@ -424,7 +424,8 @@ test('normalizes hourly trend rows with unique time points', () => {
   ], true)
   assert.deepEqual(Array.from(rows, (row) => row.time), [first, first + 60 * 60 * 1000])
   assert.deepEqual(Array.from(rows, (row) => row.date), ['2026-08-01', '2026-08-01'])
-  assert.equal(rows[0].total, 15)
+  assert.equal(rows[0].total, 10)
+  assert.equal(rows[0].tokens.reasoning, 5, 'the raw reasoning field remains available')
   assert.equal(rows[1].tokens.cacheRead, 30)
 })
 
@@ -501,6 +502,35 @@ test('draws one stacked bar per trend row on the line scale', () => {
     assert.equal(bar.segments.at(-1).key, 'total')
   })
   assert.ok(bars[1].segments.at(-1).height > bars[0].segments.at(-1).height)
+})
+
+test('stacks inclusive output and reasoning without exceeding the processed total', () => {
+  const range = { start: '2026-08-01', end: '2026-08-01' }
+  for (const [reasoning, subset] of [[12, 12], [32, 30]]) {
+    const tokens = { input: 40, cacheRead: 20, cacheWrite: 10, output: 30, reasoning }
+    const rows = buildTrendRows([{ date: range.start, tokens }], range, false)
+    const all = ['input', 'cacheRead', 'cacheWrite', 'output', 'reasoning']
+    const layout = buildTrendGeometry(rows, ['total'], 900, 250, 'bar')
+    const bottom = layout.height - layout.padding.bottom
+    const scale = (bottom - layout.padding.top) / layout.max
+    const byKey = bar => Object.fromEntries(bar.segments.map(part => [part.key, part.height / scale]))
+    const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`)
+    for (const visible of [all, ['total', ...all]]) {
+      const [bar] = buildTrendBars(rows, visible, 900, 250)
+      const parts = byKey(bar)
+      near(parts.output ?? 0, 30 - subset)
+      near(parts.reasoning, subset)
+      near(Object.values(parts).reduce((sum, value) => sum + value, 0), 100)
+      near(bar.segments.at(-1).y, layout.points.total[0].y)
+      assert.equal(buildTrendGeometry(rows, visible, 900, 250, 'bar').max, layout.max)
+    }
+    const [withoutReasoning] = buildTrendBars(rows, ['output'], 900, 250)
+    near(byKey(withoutReasoning).output, 30)
+    const [totalWithReasoning] = buildTrendBars(rows, ['total', 'reasoning'], 900, 250)
+    near(byKey(totalWithReasoning).total, 100 - subset)
+    assert.equal(buildTrendGeometry(rows, ['output', 'reasoning']).points.output[0].value, 30)
+    assert.equal(rows[0].tokens.reasoning, reasoning)
+  }
 })
 
 test('keeps the bar view safe for one row, no rows and hidden totals', () => {
@@ -806,7 +836,7 @@ test('heatmap levels start at the documented daily processed-token thresholds', 
 })
 
 test('heatmap shading uses total processed tokens for the selected scope, never turns or partial token kinds', () => {
-  const values = { input: 100, output: 200, cacheRead: 3000000, cacheWrite: 40000000, reasoning: 50000000 }
+  const values = { input: 100, output: 50_000_200, cacheRead: 3_000_000, cacheWrite: 40_000_000, reasoning: 50_000_000 }
   const row = {
     date: '2026-12-15', turns: 1, tokens: { ...values },
     byWorkspace: [
@@ -824,10 +854,11 @@ test('heatmap shading uses total processed tokens for the selected scope, never 
   const scoped = { date: row.date, turns: 9999, tokens: { input: 100, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 } }
   assert.equal(heatmapTokensOf(scoped, 'ws-a', true), 100)
   assert.equal(levelOf(heatmapTokensOf(scoped, 'ws-a', true)), 1)
-  // Changing turns alone, or only the kinds omitted by the old tooltip, cannot change the shade.
+  // Turns are not tokens, and reasoning is a subdivision of output.
   assert.equal(levelOf(heatmapTokensOf(row, null, false)), 4)
   assert.equal(levelOf(heatmapTokensOf({ ...row, turns: 9999 }, null, false)), 4)
-  assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 1, tokens: { reasoning: 25_000_000 } }, null, false)), 2)
+  assert.equal(levelOf(heatmapTokensOf({ date: row.date, tokens: { output: 20_000_000, reasoning: 10_000_000 } }, null, false)), 1)
+  assert.equal(levelOf(heatmapTokensOf({ date: row.date, tokens: { reasoning: 25_000_000 } }, null, false)), 0)
   assert.equal(levelOf(heatmapTokensOf({ date: row.date, turns: 100, tokens: { cacheWrite: 100000000 } }, null, false)), 4)
   assert.equal(heatmapTokensOf(undefined, null, false), 0)
   assert.deepEqual(plain(heatmapTokenValues({ tokens: { input: NaN, output: '10' } }, null, false)), { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 })

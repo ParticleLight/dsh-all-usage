@@ -319,9 +319,9 @@ window.__ModuleLoader__.load({
       if (typeof n !== 'number' || !Number.isFinite(n)) return '0'
       return Math.round(n).toLocaleString(intlLocale(language))
     }
-    function rateOf(input, cacheRead) {
-      const denom = input + cacheRead
-      if (denom <= 0) return 0
+    function rateOf(input, cacheRead, cacheWrite = 0) {
+      const denom = input + cacheRead + cacheWrite
+      if (!Number.isFinite(denom) || denom <= 0) return 0
       return (cacheRead / denom) * 100
     }
     // Icon geometry is built once, at module load, and the elements themselves
@@ -1510,7 +1510,8 @@ window.__ModuleLoader__.load({
     /** Total processed tokens of an aggregate row: the same sum the summary shows. */
     function processedTokensOf(metric) {
       if (metric === null || metric === undefined) return null
-      const total = Number(metric.input || 0) + Number(metric.output || 0) + Number(metric.cacheRead || 0) + Number(metric.cacheWrite || 0) + Number(metric.reasoning || 0)
+      // Reasoning is already part of the provider’s reported output.
+      const total = Number(metric.input || 0) + Number(metric.output || 0) + Number(metric.cacheRead || 0) + Number(metric.cacheWrite || 0)
       return Number.isFinite(total) ? total : null
     }
     /** Tokens for one heatmap cell: a scoped query is already filtered, while snapshot rows carry each workspace's tokens. */
@@ -1598,7 +1599,7 @@ window.__ModuleLoader__.load({
       return month === 0 ? year + '年1月' : (month + 1) + '月'
     }
     // Four intensities for a day's total processed tokens (input, output,
-    // cache reads/writes and reasoning), independent of the number of turns.
+    // and cache reads/writes), independent of the number of turns.
     // Step by 25M up to the darkest band; higher totals keep that shade.
     function levelOf(tokens) {
       if (!Number.isFinite(tokens) || tokens <= 0) return 0
@@ -1818,7 +1819,7 @@ window.__ModuleLoader__.load({
           const date = fmtDate(cursor, utc)
           const row = source.get(date)
           const tokens = rowTokens(row)
-          result.push({ date, turns: row && Number.isFinite(row.turns) ? row.turns : 0, calls: row && Number.isFinite(row.calls) ? row.calls : 0, sessions: row && Number.isFinite(row.sessions) ? row.sessions : 0, tokens, cost: costAggregate(row), total: tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite + tokens.reasoning, bucket: { start: date, end: date, days: 1, granularity: 'day' } })
+          result.push({ date, turns: row && Number.isFinite(row.turns) ? row.turns : 0, calls: row && Number.isFinite(row.calls) ? row.calls : 0, sessions: row && Number.isFinite(row.sessions) ? row.sessions : 0, tokens, cost: costAggregate(row), total: processedTokensOf(tokens) ?? 0, bucket: { start: date, end: date, days: 1, granularity: 'day' } })
           if (utc) cursor.setUTCDate(cursor.getUTCDate() + 1)
           else cursor.setDate(cursor.getDate() + 1)
         }
@@ -1868,7 +1869,7 @@ window.__ModuleLoader__.load({
           tokens.cacheRead += dayTokens.cacheRead
           tokens.cacheWrite += dayTokens.cacheWrite
           tokens.reasoning += dayTokens.reasoning
-          total += dayTokens.input + dayTokens.output + dayTokens.cacheRead + dayTokens.cacheWrite + dayTokens.reasoning
+          total += processedTokensOf(dayTokens) ?? 0
           addCostAggregate(cost, row)
           days += 1
           day = shiftCalendarDateText(day, 1, utc)
@@ -1886,7 +1887,7 @@ window.__ModuleLoader__.load({
         const time = Number.isFinite(row.time) ? row.time : (typeof row.date === 'string' ? Date.parse(row.date) : NaN)
         if (!Number.isFinite(time)) continue
         const tokens = rowTokens(row)
-        result.push({ date: fmtDate(new Date(time), utc), time, turns: Number.isFinite(row.turns) ? row.turns : 0, calls: Number.isFinite(row.calls) ? row.calls : 0, sessions: Number.isFinite(row.sessions) ? row.sessions : 0, tokens, cost: costAggregate(row), total: tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite + tokens.reasoning })
+        result.push({ date: fmtDate(new Date(time), utc), time, turns: Number.isFinite(row.turns) ? row.turns : 0, calls: Number.isFinite(row.calls) ? row.calls : 0, sessions: Number.isFinite(row.sessions) ? row.sessions : 0, tokens, cost: costAggregate(row), total: processedTokensOf(tokens) ?? 0 })
       }
       return result.sort((a, b) => a.time - b.time)
     }
@@ -1980,6 +1981,17 @@ window.__ModuleLoader__.load({
       const slot = count > 1 ? innerWidth / (count - 1) : innerWidth / 2
       return Math.max(2, Math.min(slot * 0.62, 26))
     }
+    function trendSeriesValue(row, key) {
+      const value = key === 'total' ? row?.total : row?.tokens?.[key]
+      return Number.isFinite(value) ? value : 0
+    }
+    function trendBarSeriesValue(row, key, splitOutput) {
+      const value = Math.max(0, trendSeriesValue(row, key))
+      // Reasoning is part of output. Split it only when both would be stacked.
+      if (key === 'output' && splitOutput) return Math.max(0, value - trendBarSeriesValue(row, 'reasoning', false))
+      if (key === 'reasoning') return Math.min(value, Math.max(0, trendSeriesValue(row, 'output')))
+      return value
+    }
     /**
      * One bar per row, measured on the same scale as the line: the visible series stack
      * up from the baseline, so the bar carries the row total while the segments keep the
@@ -1990,6 +2002,7 @@ window.__ModuleLoader__.load({
       const list = Array.isArray(rows) ? rows : []
       const wanted = Array.isArray(visible) ? visible : []
       const keys = wanted.filter((key) => key !== 'total')
+      const splitOutput = keys.includes('reasoning')
       const geometry = buildTrendGeometry(list, ['total'], width, height, 'bar')
       const innerHeight = Math.max(1, height - geometry.padding.top - geometry.padding.bottom)
       const baseline = height - geometry.padding.bottom
@@ -1998,12 +2011,11 @@ window.__ModuleLoader__.load({
       const showTotal = keys.length === 0 || wanted.includes('total')
       return list.map((row, index) => {
         const centre = geometry.points.total[index].x
-        const tokens = row && row.tokens ? row.tokens : {}
         const segments = []
         let cursor = baseline
         let parts = 0
         for (const key of keys) {
-          const value = Number.isFinite(tokens[key]) ? tokens[key] : 0
+          const value = trendBarSeriesValue(row, key, splitOutput)
           parts += value
           const segmentHeight = scale(value)
           if (segmentHeight <= 0) continue
@@ -2020,19 +2032,28 @@ window.__ModuleLoader__.load({
       })
     }
     function buildTrendGeometry(rows, visible, width = 900, height = 250, mode = null) {
+      const list = Array.isArray(rows) ? rows : []
       const keys = Array.isArray(visible) && visible.length > 0 ? visible : ['total']
       const padding = { left: 46, right: 14, top: 14, bottom: 30 }
       const innerWidth = Math.max(1, width - padding.left - padding.right)
       const innerHeight = Math.max(1, height - padding.top - padding.bottom)
-      const count = Array.isArray(rows) ? rows.length : 0
+      const count = list.length
       // 柱状模式内缩半个柱宽：柱子以数据点为中心向两侧各伸出 barWidth/2，不内缩首尾柱
       // 就会压住 Y 轴刻度文字（左侧）并顶到画布右边缘（右侧）；折线模式 inset 恒为 0。
       const barWidth = mode === 'bar' ? trendBarWidth(count, innerWidth) : null
       const inset = barWidth === null ? 0 : barWidth / 2
-      const values = (Array.isArray(rows) ? rows : []).flatMap((row) => keys.map((key) => key === 'total' ? row.total : row.tokens[key] || 0))
+      const splitOutput = keys.includes('reasoning')
+      const valueOf = mode === 'bar' ? (row, key) => trendBarSeriesValue(row, key, splitOutput) : trendSeriesValue
+      // The stacked bars and their axis use the same full-row scale, even if Total is hidden.
+      const scaleKeys = mode === 'bar' ? ['total'] : keys
+      const values = list.flatMap((row) => scaleKeys.map((key) => valueOf(row, key)))
       const max = Math.max(1, ...values)
       const points = {}
-      for (const key of keys) points[key] = (Array.isArray(rows) ? rows : []).map((row, index) => ({ x: padding.left + (count > 1 ? inset + index * (innerWidth - inset * 2) / (count - 1) : innerWidth / 2), y: padding.top + innerHeight - ((key === 'total' ? row.total : row.tokens[key] || 0) / max) * innerHeight, value: key === 'total' ? row.total : row.tokens[key] || 0 }))
+      for (const key of keys) points[key] = list.map((row, index) => {
+        const value = valueOf(row, key)
+        const x = padding.left + (count > 1 ? inset + index * (innerWidth - inset * 2) / (count - 1) : innerWidth / 2)
+        return { x, y: padding.top + innerHeight - (value / max) * innerHeight, value }
+      })
       return { width, height, padding, max, barWidth, points }
     }
     function modelParts(row, unknownProvider, unknownModel) {
@@ -2348,9 +2369,6 @@ window.__ModuleLoader__.load({
       }
       return labels[key] || key
     }
-    function trendSeriesValue(row, key) {
-      return key === 'total' ? row.total : (row.tokens && Number.isFinite(row.tokens[key]) ? row.tokens[key] : 0)
-    }
     function UsageTrendChart(props) {
       const language = normalizeLanguage(props.language) || 'en'
       const tr = (zh, en) => pick(language, zh, en)
@@ -2359,6 +2377,7 @@ window.__ModuleLoader__.load({
       const [hoverIndex, setHoverIndex] = React.useState(null)
       const [tooltipIndex, setTooltipIndex] = React.useState(null)
       const [chartType, setChartType] = React.useState(() => (storedUsageUiState().trendChart === 'bar' ? 'bar' : 'line'))
+      const splitOutput = chartType === 'bar' && visible.includes('reasoning')
       // Remembered with the other panel views, so reopening the panel (or reloading the
       // host) keeps the reader in the view they picked instead of snapping back to the line.
       const chooseChartType = (kind) => {
@@ -2465,7 +2484,7 @@ window.__ModuleLoader__.load({
                 visible.map((key) => React.createElement('div', { key, className: 'uh-trend-tooltip-row', style: { color: colors[key] || TREND_FALLBACK_COLOR } },
                   React.createElement('span', { className: 'uh-trend-dot', style: { background: colors[key] || TREND_FALLBACK_COLOR } }),
                   React.createElement('span', { className: 'uh-trend-tooltip-label' }, trendSeriesLabel(key, language)),
-                  React.createElement('strong', { className: 'uh-trend-tooltip-value' }, fmtCompact(trendSeriesValue(tooltipRow, key))),
+                  React.createElement('strong', { className: 'uh-trend-tooltip-value' }, fmtCompact(chartType === 'bar' ? trendBarSeriesValue(tooltipRow, key, splitOutput) : trendSeriesValue(tooltipRow, key))),
                 )),
               ) : null,
             )
@@ -2734,7 +2753,7 @@ window.__ModuleLoader__.load({
             }, cellElements),
           ),
         ),
-        React.createElement('div', { className: 'uh-note', style: { marginTop: 10 } }, tr('口径：色阶按当天总处理 Token 数（输入、输出、缓存读写与推理之和）分为四档，用量越多颜色越深；悬停查看按工作区明细，点击工作区可筛选热力图与明细表；键盘可用方向键浏览、回车查看当日明细。日期按本机时区。', 'Methodology: the four heat levels reflect the day\'s total processed tokens (input + output + cache reads/writes + reasoning); more tokens means a stronger colour. Hover to view workspace details; click a workspace to filter the heatmap and detail tables. Dates and day boundaries follow this machine\'s time zone.')),
+        React.createElement('div', { className: 'uh-note', style: { marginTop: 10 } }, tr('口径：色阶按当天总处理 Token 数（输入、输出、缓存读写之和）分为四档，用量越多颜色越深；悬停查看按工作区明细，点击工作区可筛选热力图与明细表；键盘可用方向键浏览、回车查看当日明细。日期按本机时区。', 'Methodology: the four heat levels reflect the day\'s total processed tokens (input + output + cache reads/writes); more tokens means a stronger colour. Hover to view workspace details; click a workspace to filter the heatmap and detail tables. Dates and day boundaries follow this machine\'s time zone.')),
         hoverDate !== null ? uhFixedLayer(React.createElement(MemoUsageHeatmapTooltip, { date: hoverDate, day: hoverDay, language, tooltipRef, workspaceTitles: workspaceLookup.titles, workspaceIndexes: workspaceLookup.indexes, onWorkspaceSelect: selectWorkspace, workspaceId: selectedWorkspace, queryScoped: props.queryUsable === true })) : null,
       )
     }
@@ -2744,7 +2763,7 @@ window.__ModuleLoader__.load({
       return Number(row && row.values && row.values[key]) || 0
     }
     function auditTotal(row) {
-      return auditToken(row, 'input') + auditToken(row, 'cacheRead') + auditToken(row, 'cacheWrite') + auditToken(row, 'output') + auditToken(row, 'reasoning')
+      return processedTokensOf(row?.values) ?? 0
     }
     function UsagePricingDialog(props) {
       return props.render()
@@ -4784,8 +4803,8 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       const agg = React.useMemo(() => queryUsable
         ? { totals: queryResult.totals, perWs: queryResult.perWorkspace || [], perModel: queryResult.perModel || [] }
         : rangeOnlyAgg, [queryUsable, queryResult, rangeOnlyAgg])
-      const animatedTotal = useCountUp(agg.totals.input + agg.totals.output + agg.totals.cacheRead + agg.totals.cacheWrite + agg.totals.reasoning, timer)
-      const animatedRate = useCountUp(Math.round(rateOf(agg.totals.input, agg.totals.cacheRead) * 10), timer)
+      const animatedTotal = useCountUp(processedTokensOf(agg.totals) ?? 0, timer)
+      const animatedRate = useCountUp(Math.round(rateOf(agg.totals.input, agg.totals.cacheRead, agg.totals.cacheWrite) * 10), timer)
       const scopedCountIsCalls = providerFilter !== null || modelFilter !== null
       // The cost counters are the ones the ledger agrees with; the model buckets' own
       // call count drifts when the live feed replays a finished turn, so it is only a
@@ -4795,7 +4814,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       const displayedCount = scopedCountIsCalls ? requestCount : agg.totals.turns
       const animatedTurns = useCountUp(displayedCount, timer)
       const animatedRequests = useCountUp(requestCount, timer)
-      const wsTotal = (w) => w.input + w.output + w.cacheRead + w.cacheWrite + w.reasoning
+      const wsTotal = (w) => processedTokensOf(w) ?? 0
       const rows = React.useMemo(() => (Array.isArray(agg.perWs) ? agg.perWs : []).slice().sort((a, b) => wsTotal(b) - wsTotal(a)), [agg.perWs])
       const modelRows = React.useMemo(() => aggregateModelRows(agg.perModel || [], modelView, tr('未知供应商', 'Unknown provider'), tr('未知模型', 'Unknown model'), tr('未知厂商', 'Unknown model vendor')).sort((a, b) => wsTotal(b) - wsTotal(a)), [agg.perModel, modelView, language])
       const workspaces = stats && Array.isArray(stats.workspaces) ? stats.workspaces : []
@@ -5380,8 +5399,8 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       }
 
 
-      const totalTokens = agg.totals.input + agg.totals.output + agg.totals.cacheRead + agg.totals.cacheWrite + agg.totals.reasoning
-      const cacheRate = rateOf(agg.totals.input, agg.totals.cacheRead)
+      const totalTokens = processedTokensOf(agg.totals) ?? 0
+      const cacheRate = rateOf(agg.totals.input, agg.totals.cacheRead, agg.totals.cacheWrite)
       const scopedCost = costAggregate(agg.totals)
       const costValue = costDisplay(agg.totals, language, costDisplayOptions)
       const costCoverage = costCoverageLabel(agg.totals, language)
@@ -5471,7 +5490,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
         const title = alias !== '' ? alias : folderTitle
         const subText = alias !== '' ? folderTitle + ' · ' + path : path
         const total = wsTotal(w)
-        const rate = rateOf(w.input, w.cacheRead)
+        const rate = rateOf(w.input, w.cacheRead, w.cacheWrite)
         const idx = wsIndex.get(w.workspaceId)
         const color = wsColor(idx === undefined ? 0 : idx)
         const selected = wsFilter === w.workspaceId
@@ -5522,7 +5541,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       const exportCsv = () => {
         const quote = (value) => '"' + String(value === undefined || value === null ? '' : value).replace(/"/g, '""') + '"'
         const line = (values) => values.map(quote).join(',')
-        const allTokens = (entry) => entry.input + entry.output + entry.cacheRead + entry.cacheWrite + entry.reasoning
+        const allTokens = (entry) => processedTokensOf(entry) ?? 0
         const tokenHeaders = [tr('输入 Token', 'Input Tokens'), tr('缓存命中 Token', 'Cache-Hit Tokens'), tr('缓存写入 Token', 'Cache-Write Tokens'), tr('输出 Token', 'Output Tokens'), tr('推理 Token', 'Reasoning Tokens'), tr('总处理 Token', 'Total Tokens Processed'), tr('成本', 'Cost'), tr('缓存命中率', 'Cache Hit Rate')]
         const output = [
           line([tr('DSH 用量统计导出', 'DSH Usage Statistics Export')]),
@@ -5537,15 +5556,15 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
           '',
           line([tr('汇总', 'Summary')]),
           line([tr('回合', 'Turns'), tr('会话', 'Sessions'), ...tokenHeaders]),
-          line([agg.totals.turns, agg.totals.sessions, agg.totals.input, agg.totals.cacheRead, agg.totals.cacheWrite, agg.totals.output, agg.totals.reasoning, allTokens(agg.totals), costDisplay(agg.totals, language, costDisplayOptions), rateOf(agg.totals.input, agg.totals.cacheRead).toFixed(2) + '%']),
+          line([agg.totals.turns, agg.totals.sessions, agg.totals.input, agg.totals.cacheRead, agg.totals.cacheWrite, agg.totals.output, agg.totals.reasoning, allTokens(agg.totals), costDisplay(agg.totals, language, costDisplayOptions), rateOf(agg.totals.input, agg.totals.cacheRead, agg.totals.cacheWrite).toFixed(2) + '%']),
           '',
           line([tr('模型用量明细', 'Model Usage Details')]),
           line([modelColumnLabel, tr('调用', 'Calls'), ...tokenHeaders]),
-          ...modelRows.map((m) => line([m.model, m.calls, m.input, m.cacheRead, m.cacheWrite, m.output, m.reasoning, allTokens(m), costDisplay(m, language, costDisplayOptions), rateOf(m.input, m.cacheRead).toFixed(2) + '%'])),
+          ...modelRows.map((m) => line([m.model, m.calls, m.input, m.cacheRead, m.cacheWrite, m.output, m.reasoning, allTokens(m), costDisplay(m, language, costDisplayOptions), rateOf(m.input, m.cacheRead, m.cacheWrite).toFixed(2) + '%'])),
           '',
           line([tr('工作区明细', 'Workspace Details')]),
           line([tr('工作区', 'Workspace'), tr('路径', 'Path'), tr('回合', 'Turns'), ...tokenHeaders]),
-          ...rows.map((w) => { const meta = wsById.get(w.workspaceId); return line([wsTitle(w.workspaceId), meta ? meta.path : '', w.turns, w.input, w.cacheRead, w.cacheWrite, w.output, w.reasoning, allTokens(w), costDisplay(w, language, costDisplayOptions), rateOf(w.input, w.cacheRead).toFixed(2) + '%']) }),
+          ...rows.map((w) => { const meta = wsById.get(w.workspaceId); return line([wsTitle(w.workspaceId), meta ? meta.path : '', w.turns, w.input, w.cacheRead, w.cacheWrite, w.output, w.reasoning, allTokens(w), costDisplay(w, language, costDisplayOptions), rateOf(w.input, w.cacheRead, w.cacheWrite).toFixed(2) + '%']) }),
         ]
         const blob = new Blob(['\uFEFF' + output.join('\r\n')], { type: 'text/csv;charset=utf-8' })
         const url = URL.createObjectURL(blob)
@@ -5558,7 +5577,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
 
       const modelElements = detailView === 'model' ? modelRows.map((m) => {
         const total = wsTotal(m)
-        const rate = rateOf(m.input, m.cacheRead)
+        const rate = rateOf(m.input, m.cacheRead, m.cacheWrite)
         return React.createElement('div', { key: m.identityKey || m.model, className: 'uh-model-row uh-row' },
           React.createElement('div', { className: 'uh-row-title-wrap' },
             React.createElement('div', { className: 'uh-ws-title uh-model-label', title: m.model }, React.createElement(MemoModelIcon, { iconKey: m.iconKey, row: m, size: 18, showTitle: true }), React.createElement('span', { className: 'uh-model-text' }, m.model)),
@@ -6346,7 +6365,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
                 React.createElement('div', { className: 'uh-ios-summary-total-copy' },
                   React.createElement('div', { className: 'uh-ios-summary-label' }, tr('总处理 Token', 'Total Tokens Processed')),
                   React.createElement('div', { className: 'uh-ios-summary-value' }, valueWithMagnitude(fmtCompact(animatedTotal), totalTokens, language)),
-                  React.createElement('div', { className: 'uh-ios-summary-caption' }, pickFormat(language, '{range} · {count}{kind} · 含缓存读写与推理', '{range} · {count}{kind} · includes cache reads/writes and reasoning', { range: rangeLabel, count: fmtCompact(animatedTurns), kind: scopedCountIsCalls ? pick(language, ' 次调用', ' calls') : pick(language, ' 次使用', ' uses') })),
+                  React.createElement('div', { className: 'uh-ios-summary-caption' }, pickFormat(language, '{range} · {count}{kind} · 含缓存读写', '{range} · {count}{kind} · includes cache reads/writes', { range: rangeLabel, count: fmtCompact(animatedTurns), kind: scopedCountIsCalls ? pick(language, ' 次调用', ' calls') : pick(language, ' 次使用', ' uses') })),
                 ),
               ),
               React.createElement('div', { className: 'uh-ios-summary-meta' },
@@ -6371,7 +6390,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
           ),
           React.createElement('div', { className: 'uh-token-semantics' },
             React.createElement(LineIcon, { name: 'cache', size: 16 }),
-            tr('总处理 Token = 输入 + 输出 + 缓存读写 + 推理。缓存命中代表复用上下文，不等于新生成 Token 或实际费用。成本按事件发生时刻与官方价目估算，不等同于供应商账单。', 'Total tokens processed = input + output + cache reads/writes + reasoning. Cache hits represent reused context; they are not newly generated tokens or actual cost. Costs are estimated at event time from official price lists and do not equal the provider invoice.'),
+            tr('总处理 Token = 输入 + 输出 + 缓存读写。推理已包含在输出中。缓存命中代表复用上下文，不等于新生成 Token 或实际费用。成本按事件发生时刻与官方价目估算，不等同于供应商账单。', 'Total tokens processed = input + output + cache reads/writes. Reasoning is included in output. Cache hits represent reused context; they are not newly generated tokens or actual cost. Costs are estimated at event time from official price lists and do not equal the provider invoice.'),
           ),
           trendPanel,
           React.createElement(MemoUsageHeatmap, {
@@ -6594,15 +6613,15 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       return (count / 1000000000).toFixed(1) + 'B Token'
     }
     function sessionTokenBreakdown(totals) {
-      let total = 0
       const values = {}
       for (const key of SESSION_TOKEN_KEYS) {
         const raw = totals && totals[key]
-        const value = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0
-        values[key] = value
-        total += value
+        values[key] = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0
       }
-      if (!Number.isFinite(total)) total = 0
+      const total = processedTokensOf(values) ?? 0
+      // Keep the five segments disjoint; the raw output is inclusive.
+      values.reasoning = Math.min(values.reasoning, values.output)
+      values.output -= values.reasoning
       return {
         total, values,
         parts: SESSION_TOKEN_KEYS.filter(key => values[key] > 0).map(key => ({ key, value: values[key], share: total > 0 ? values[key] / total * 100 : 0 })),
@@ -6616,7 +6635,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       const maxTokens = ranked.length > 0 ? ranked[0].tokens : 0
       return ranked.map(row => ({
         ...row,
-        hitRate: rateOf(Number(row.input) || 0, Number(row.cacheRead) || 0),
+        hitRate: rateOf(Number(row.input) || 0, Number(row.cacheRead) || 0, Number(row.cacheWrite) || 0),
         usageShare: maxTokens > 0 ? row.tokens / maxTokens * 100 : 0,
       }))
     }
@@ -6738,7 +6757,7 @@ body[data-ds-dark-theme] .uh-session-model-meter { background:color-mix(in srgb,
       const breakdown = React.useMemo(() => sessionTokenBreakdown(snapshot?.totals), [snapshot])
       const models = React.useMemo(() => sessionModels(snapshot?.perModel || [], language), [snapshot, language])
       const activePart = breakdown.parts.find(part => part.key === activeKey) ?? null
-      const cacheRate = rateOf(breakdown.values.input, breakdown.values.cacheRead)
+      const cacheRate = rateOf(breakdown.values.input, breakdown.values.cacheRead, breakdown.values.cacheWrite)
       const show = (key, node) => {
         const measure = element => { const rect = element.getBoundingClientRect(); return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height } }
         const target = measure(node)

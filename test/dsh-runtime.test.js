@@ -444,7 +444,9 @@ async function runRuntimeSmoke(runtime) {
     if (runtime.splitSessionServices) {
       // A real fork copies the parent's turn and settlement, including its stream.
       // The child persists its own rows only, with their original absolute sequences.
-      const childData = await session.readonlyView().fork('runtime-smoke-fork', { at: ledgerRow.lastSeq, meta: {} })
+      // In DSH 0.4 a delegated session has a parent, not a workspace member row.
+      const meta = runtime.workspaceEnvironments ? { parentSession: session.id, origin: 'subagent', delegationDepth: 1 } : {}
+      const childData = await session.readonlyView().fork('runtime-smoke-fork', { at: ledgerRow.lastSeq, meta })
       try {
         const child = sessions.prepare(childData, { mode: 'create' })
         await childData.flush()
@@ -452,8 +454,15 @@ async function runRuntimeSmoke(runtime) {
         try {
           sessions.announce(child)
           assert.equal(child.header.cwd, sessionCwd)
-          await workspace.attachSession(child.id)
-          assert.equal(workspace.sessionIds.includes(child.id), true)
+          if (runtime.workspaceEnvironments) {
+            assert.equal(child.header.origin, 'subagent')
+            assert.equal(child.header.parentSession, session.id)
+            assert.equal(workspaceRegistry.resolveBySession(child.id), undefined)
+            assert.equal(workspace.sessionIds.includes(child.id), false)
+          } else {
+            await workspace.attachSession(child.id)
+            assert.equal(workspace.sessionIds.includes(child.id), true)
+          }
           assert.equal(child.inheritedEventCount, parentEventTypes.length)
           appendUsageTurn(child, 2, {
             id: 'fork-message', text: 'fork', nativeLog: true,
@@ -478,6 +487,15 @@ async function runRuntimeSmoke(runtime) {
           assert.equal(afterFork.body.totals.output, 21)
           assert.equal(afterFork.body.totals.turns, 2)
           assert.equal(afterFork.body.perWorkspace.find((item) => item.workspaceId === workspace.id)?.input, 19)
+          const panelUrl = (id) => usageUrl(webServer, '/session?sid=' + encodeURIComponent(id))
+          const parentPanel = await requestJson(panelUrl(session.id))
+          const childPanel = await requestJson(panelUrl(child.id))
+          assert.equal(parentPanel.status, 200)
+          assert.equal(childPanel.status, 200)
+          assert.equal(parentPanel.body.totals.input, runtime.workspaceEnvironments ? 19 : 12)
+          assert.equal(parentPanel.body.totals.output, runtime.workspaceEnvironments ? 21 : 18)
+          assert.equal(childPanel.body.totals.input, 7)
+          assert.equal(childPanel.body.totals.output, 3)
         } finally { leave() }
       } finally { await childData.close() }
     }

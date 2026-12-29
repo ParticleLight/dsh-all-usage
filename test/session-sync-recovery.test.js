@@ -277,6 +277,49 @@ test('uses explicit membership when workspace environments share a directory', a
     new Set(['cross-directory', 'same-directory']))
 })
 
+test('cold scan includes nested delegates without using cwd or ordinary fork lineage', async (t) => {
+  const mainDirectory = 'C:/shared'
+  const host = await fixture(t, {
+    workspaces: [
+      { id: 'w-parent', defaultEnvironmentId: 'p', sessionIds: ['parent'] },
+      { id: 'w-other', defaultEnvironmentId: 'o', sessionIds: ['other', 'attached-child'] },
+    ],
+    workspaceRegistry: { environments: { mainDirectory: () => mainDirectory } },
+  })
+  const links = {
+    grandchild: { origin: 'subagent', parentSession: 'child' },
+    child: { origin: 'subagent', parentSession: 'parent' },
+    'attached-child': { origin: 'subagent', parentSession: 'other' },
+    'ordinary-fork': { parentSession: 'parent' },
+    side: { origin: 'side', parentSession: 'parent' },
+    'cycle-a': { origin: 'subagent', parentSession: 'cycle-b' },
+    'cycle-b': { origin: 'subagent', parentSession: 'cycle-a' },
+  }
+  const list = host.ctx.sessionQuery.listSessions
+  host.ctx.sessionQuery.listSessions = async () => (await list()).map(({ header }) => ({ header: { ...header, ...links[header.id] } }))
+  // Newest-first enumeration, including a descendant before its parent.
+  for (const [sid, input] of [['grandchild', 5], ['child', 7], ['parent', 11], ['other', 13], ['attached-child', 17], ['ordinary-fork', 101], ['side', 103], ['cycle-a', 107], ['cycle-b', 109]]) {
+    addSource(host, sid, input)
+  }
+  await host.sessionSync.runBaseline()
+  await settle(host)
+  const expected = [
+    { sid: 'parent', input: 11, wsId: 'w-parent' },
+    { sid: 'child', input: 7, wsId: 'w-parent' },
+    { sid: 'grandchild', input: 5, wsId: 'w-parent' },
+    { sid: 'other', input: 13, wsId: 'w-other' },
+    { sid: 'attached-child', input: 17, wsId: 'w-other' },
+  ]
+  await assertFacts(host, expected)
+  assert.deepEqual(host.sessionSync.sessionIdsFromRecords(await list().then(records => records.map(({ header }) => ({ header: { ...header, ...links[header.id] } })))), new Set(expected.map(row => row.sid)))
+  for (const [sid, input, calls] of [['parent', 23, 3], ['child', 12, 2], ['grandchild', 5, 1], ['other', 30, 2], ['ordinary-fork', 0, 0]]) {
+    const result = host.aggregation.querySessionUsage(sid)
+    assert.equal(result.totals.input, input, sid)
+    assert.equal(result.totals.calls, calls, sid)
+    assert.equal(result.perModel.reduce((sum, row) => sum + row.input, 0), input, sid)
+  }
+})
+
 test('cancels an outstanding baseline retry when the plugin is disposed', async (t) => {
   const host = await fixture(t)
   host.sessionSync.scheduleBaselineRetry()

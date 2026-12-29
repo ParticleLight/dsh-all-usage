@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2.10（2026-12-29）
+
+### 修复
+
+- **补计未单独挂接到工作区的子智能体用量** —— 按父会话归属入账，父会话汇总包含子智能体自己的调用，继承的历史不重复计入。
+- **修正 Token 总量与缓存命中率** —— 推理已包含在输出中，总量不再重复相加；缓存命中率以全部输入（含缓存读写）为分母。
+
+### Fixes
+
+- **Count subagents without their own workspace membership** — attribute their usage to the parent workspace and include their own calls in the parent session summary, without recounting inherited history.
+- **Correct processed token totals and cache hit rates** — reasoning is already included in output; the cache hit rate denominator includes uncached input and both cache reads and writes.
+
 ## v1.2.9（2026-12-27）
 
 ### 改进

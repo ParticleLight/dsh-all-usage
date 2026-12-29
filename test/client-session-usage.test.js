@@ -8,6 +8,11 @@ const componentStart = source.indexOf('    const SESSION_MODEL_LIMIT = 3')
 const componentEnd = source.indexOf('    // Seats are installed only while', componentStart)
 assert.ok(componentStart >= 0 && componentEnd > componentStart, 'session usage component must exist')
 const componentSource = source.slice(componentStart, componentEnd)
+const tokenMath = new Function([
+  source.slice(source.indexOf('    function rateOf'), source.indexOf('    // Icon geometry')),
+  source.slice(source.indexOf('    function processedTokensOf'), source.indexOf('    /** Tokens for one heatmap cell:')),
+  'return { processedTokensOf, rateOf }',
+].join(String.fromCharCode(10)))()
 
 // Only React's hook/painter boundary is doubled here; the production session
 // component, sorting, breakdown and tooltip selection all execute from source.
@@ -172,8 +177,8 @@ function createSessionHarness(language = 'zh') {
     () => [language, () => {}],
     watch,
     aggregate,
-    metric => ['input', 'output', 'cacheRead', 'cacheWrite', 'reasoning'].reduce((sum, key) => sum + (Number(metric?.[key]) || 0), 0),
-    (input, cacheRead) => input + cacheRead > 0 ? cacheRead / (input + cacheRead) * 100 : 0,
+    tokenMath.processedTokensOf,
+    tokenMath.rateOf,
     (lang, zh, en) => lang === 'zh' ? zh : en,
     (lang, zh, en, params) => format(lang === 'zh' ? zh : en, params),
     value => value >= 1000 ? (Math.round(value / 100) / 10) + 'k' : String(value),
@@ -213,16 +218,16 @@ function textOf(node) {
 
 const sample = {
   sid: 'session-a',
-  totals: { calls: 8, input: 1000, output: 500, cacheRead: 2500, cacheWrite: 500, reasoning: 500 },
+  totals: { calls: 8, input: 1000, output: 1000, cacheRead: 2500, cacheWrite: 500, reasoning: 500 },
   perModel: [
-    { model: 'gpt-4o', provider: 'openai', calls: 2, input: 300, output: 100, cacheRead: 500, cacheWrite: 100, reasoning: 200 },
-    { model: 'claude-sonnet', provider: 'anthropic', calls: 3, input: 400, output: 200, cacheRead: 1000, cacheWrite: 200, reasoning: 300 },
+    { model: 'gpt-4o', provider: 'openai', calls: 2, input: 300, output: 300, cacheRead: 500, cacheWrite: 100, reasoning: 200 },
+    { model: 'claude-sonnet', provider: 'anthropic', calls: 3, input: 400, output: 500, cacheRead: 1000, cacheWrite: 200, reasoning: 300 },
     { model: 'deepseek-v4', provider: 'deepseek', calls: 2, input: 200, output: 100, cacheRead: 600, cacheWrite: 200, reasoning: 0 },
     { model: 'gemini-pro', provider: 'google', calls: 1, input: 100, output: 100, cacheRead: 400, cacheWrite: 0, reasoning: 0 },
   ],
 }
 
-test('token breakdown uses the five processed categories and exact shares', () => {
+test('the five segments split inclusive output and conserve the processed total', () => {
   const h = createSessionHarness()
   const b = h.sessionTokenBreakdown(sample.totals)
   assert.equal(b.total, 5000)
@@ -231,7 +236,8 @@ test('token breakdown uses the five processed categories and exact shares', () =
   assert.ok(Math.abs(b.parts.reduce((sum, part) => sum + part.share, 0) - 100) < 1e-9)
   assert.equal(b.parts[0].share, 20)
   assert.equal(b.parts[1].share, 50)
-  assert.equal(h.sessionTokenBreakdown({ input: -12, cacheRead: NaN, output: '100', reasoning: 7 }).total, 7)
+  assert.equal(h.sessionTokenBreakdown({ input: -12, cacheRead: NaN, output: '100', reasoning: 7 }).total, 0)
+  assert.deepEqual(h.sessionTokenBreakdown({ output: 4, reasoning: 7 }).parts, [{ key: 'reasoning', value: 4, share: 100 }])
   assert.equal(h.sessionTokenBreakdown(null).parts.length, 0)
 })
 
@@ -260,7 +266,7 @@ test('hover and focus reveal only the active token category; leaving hides it an
   assert.equal(nodes(ready, node => node.props?.['aria-expanded'] !== undefined).length, 1, 'only the model list has a fold control')
   assert.match(textOf(ready), /Token 分布/)
   assert.match(textOf(hasClass(ready, 'uh-session-summary')[0]), /5\.0k Token/)
-  assert.match(textOf(hasClass(ready, 'uh-session-summary')[0]), /缓存命中率 71\.4%/)
+  assert.match(textOf(hasClass(ready, 'uh-session-summary')[0]), /缓存命中率 62\.5%/)
   assert.equal(segments[0].props.style.backgroundColor, 'input-color')
   assert.equal(segments[0].props.style['--session-tone'], undefined)
 
@@ -307,8 +313,8 @@ test('models show the top three with leading icons and expand to the remaining o
     assert.equal(icons[0].props.size, 16)
   }
   const hitNodes = rows.map(row => hasClass(row, 'uh-session-model-hit')[0])
-  assert.deepEqual(hitNodes.map(textOf), ['71.4%', '62.5%', '75.0%'], 'each model shows its own cache-read hit rate beside its token count')
-  assert.deepEqual(hitNodes.map(node => node.props['aria-label']), ['缓存命中率 71.4%', '缓存命中率 62.5%', '缓存命中率 75.0%'])
+  assert.deepEqual(hitNodes.map(textOf), ['62.5%', '55.6%', '60.0%'], 'each model includes cache writes in the prompt denominator')
+  assert.deepEqual(hitNodes.map(node => node.props['aria-label']), ['缓存命中率 62.5%', '缓存命中率 55.6%', '缓存命中率 60.0%'])
   for (const [index, row] of rows.entries()) {
     const main = hasClass(row, 'uh-session-model-main')[0]
     assert.ok(main.children.includes(hitNodes[index]), 'hit rate shares the main row with model name and token count')
@@ -364,15 +370,15 @@ test('three models need no fold; duplicates are merged before ranking and zero-t
   assert.deepEqual(rows.map(row => row.hitRate), [0, 0, 0, 0], 'no cache history yields 0.0%')
   const ranked = h.sessionModels(sample.perModel, 'zh')
   assert.deepEqual(ranked.map(row => row.tokens), [2100, 1200, 1100, 600])
-  assert.deepEqual(ranked.map(row => Number(row.hitRate.toFixed(1))), [71.4, 62.5, 75, 80])
+  assert.deepEqual(ranked.map(row => Number(row.hitRate.toFixed(1))), [62.5, 55.6, 60, 80])
   assert.ok(ranked.every(row => row.usageShare <= 100) && ranked[0].usageShare === 100)
   const view = h.runtime.mount(h.e(h.SessionModels, { rows: sample.perModel.slice(0, 3), language: 'en' }))
   assert.equal(hasClass(view, 'uh-session-model').length, 3)
   assert.equal(hasClass(view, 'uh-session-fold').length, 0)
   const englishHit = hasClass(view, 'uh-session-model-hit')[0]
-  assert.equal(textOf(englishHit), '71.4%')
+  assert.equal(textOf(englishHit), '62.5%')
   assert.equal(englishHit.props.title, 'Cache Hit Rate')
-  assert.equal(englishHit.props['aria-label'], 'Cache Hit Rate 71.4%')
+  assert.equal(englishHit.props['aria-label'], 'Cache Hit Rate 62.5%')
 })
 
 test('empty, failed, and retry states keep the session panel informative', () => {

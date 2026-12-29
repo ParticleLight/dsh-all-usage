@@ -300,13 +300,12 @@ npm run check:pack
 
 ## Status und Updates
 
-Die neueste veröffentlichte Version ist `v1.2.9` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.9) | npm: `npm i dsh-all-usage@1.2.9`). Die vollständige Entwicklungs- und Versionshistorie steht in [CHANGELOG.md](CHANGELOG.md).
+Die neueste veröffentlichte Version ist `v1.2.10` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.10) | npm: `npm i dsh-all-usage@1.2.10`). Die vollständige Entwicklungs- und Versionshistorie steht in [CHANGELOG.md](CHANGELOG.md).
 
-### Zuletzt veröffentlicht: v1.2.9
+### Zuletzt veröffentlicht: v1.2.10
 
-- **Nutzung nach Modellentwickler**: Tabelle, Diagramm und CSV-Export fassen die Nutzung der Modelle eines Entwicklers über alle Anbieter hinweg zusammen.
-- **Heatmap nach täglich verarbeiteten Tokens**: Bei 25, 50 und 75 Millionen Tokens pro Tag wird die Farbe jeweils dunkler. Bei 0 bleibt das Feld leer; auch über 100 Millionen bleibt es beim dunkelsten Farbton.
-- **Unterstützung für DSH `0.4.0-rc.1`**: Die Nutzungserfassung funktioniert nach dem Update auf `0.4.0-alpha.2` wieder. Historische und neue Nutzungsdaten werden dem Arbeitsbereich zugeordnet, dem die jeweilige Sitzung tatsächlich angehört.
+- **Nutzung durch Subagenten**: Subagenten ohne eigene Arbeitsbereichszuordnung werden im Arbeitsbereich ihrer übergeordneten Sitzung erfasst. Deren Gesamtwerte enthalten auch den eigenen Verbrauch dieser Subagenten, ohne übernommene Verlaufsdaten doppelt zu zählen.
+- **Token-Zählung und Cache-Trefferquote**: Reasoning-Tokens sind bereits in den Ausgabe-Tokens enthalten und werden nicht noch einmal zur Gesamtzahl addiert. Als Nenner der Cache-Trefferquote dienen alle Eingabe-Tokens, einschließlich der aus dem Cache gelesenen und der in den Cache geschriebenen Tokens.
 
 ## Mitwirken und Kontakt
 

@@ -299,13 +299,12 @@ npm run check:pack
 
 ## 状态与更新
 
-当前最新发布版本为 `v1.2.9`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.9)｜npm：`npm i dsh-all-usage@1.2.9`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前最新发布版本为 `v1.2.10`（[GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.10)｜npm：`npm i dsh-all-usage@1.2.10`）。完整开发与版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-### 最近发布：v1.2.9
+### 最近发布：v1.2.10
 
-- **按模型厂商汇总**：跨服务供应商合计同一厂商的模型用量，表格、图表和 CSV 同步展示。
-- **热力图按日总处理量着色**：达到 2,500 万、5,000 万、7,500 万 Token 时逐档加深；0 留空，超过 1 亿仍为最深色。
-- **支持 DSH `0.4.0-rc.1`**：修复升级至 `0.4.0-alpha.2` 后的用量统计；历史和新增用量均计入会话实际所属的工作区。
+- **子智能体用量归属**：未单独挂接的子智能体计入父会话所在的工作区。父会话汇总包含这些子智能体自身产生的用量，不重复计入继承的历史用量。
+- **Token 计数与缓存命中率**：推理 Token 已包含在输出中，不再额外计入总量。缓存命中率以全部输入 Token 为分母，包括缓存读取和写入。
 
 ## 反馈、贡献与联系
 

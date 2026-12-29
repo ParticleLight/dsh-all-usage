@@ -300,13 +300,12 @@ npm run check:pack
 
 ## Status e atualizações
 
-A versão publicada mais recente é `v1.2.9` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.9) | npm: `npm i dsh-all-usage@1.2.9`). Veja [CHANGELOG.md](CHANGELOG.md) para o histórico completo de desenvolvimento e versões.
+A versão publicada mais recente é `v1.2.10` ([GitHub Release](https://github.com/ParticleLight/dsh-all-usage/releases/tag/v1.2.10) | npm: `npm i dsh-all-usage@1.2.10`). Veja [CHANGELOG.md](CHANGELOG.md) para o histórico completo de desenvolvimento e versões.
 
-### Última publicação: v1.2.9
+### Última publicação: v1.2.10
 
-- **Uso por empresa desenvolvedora**: a tabela, o gráfico e a exportação em CSV consolidam o uso dos modelos de cada empresa, independentemente do provedor usado.
-- **Mapa de calor por total diário de tokens processados**: a cor escurece ao atingir 25, 50 e 75 milhões de tokens no dia. Com 0 tokens, a célula fica vazia; acima de 100 milhões, a cor permanece no tom mais escuro.
-- **Suporte ao DSH `0.4.0-rc.1`**: a contabilização do uso volta a funcionar após a atualização para `0.4.0-alpha.2`. O uso histórico e o novo ficam vinculados ao workspace ao qual cada sessão realmente pertence.
+- **Uso de subagentes**: o uso dos subagentes sem um workspace atribuído separadamente é contabilizado no workspace da sessão pai. O total da sessão pai inclui o uso próprio desses subagentes, sem contar novamente o histórico herdado.
+- **Contagem de tokens e taxa de acertos do cache**: os tokens de raciocínio já fazem parte da saída e não são mais somados separadamente ao total. A taxa de acertos usa como denominador todos os tokens de entrada, incluindo os de leitura e gravação em cache.
 
 ## Contribuição e contato
 

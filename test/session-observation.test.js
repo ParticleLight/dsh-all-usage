@@ -206,8 +206,11 @@ test('fork accounting excludes the shared prefix, not matching calls in fresh se
     assert.equal(row.turns.length, seqs.length)
     assert.equal(row.lastSeq, host.logs.get(sid).at(-1).seq)
     assert.equal(host.state.sessionSeq.get(sid), row.lastSeq)
-    assert.equal(host.aggregation.querySessionUsage(sid).totals.calls, seqs.length)
+    assert.equal(host.aggregation.querySessionUsage(sid).totals.calls, seqs.length + (sid === 'parent' ? 1 : 0))
   }
+  const parentUsage = host.aggregation.querySessionUsage('parent')
+  assert.equal(parentUsage.totals.input, 200)
+  assert.equal(parentUsage.perModel.reduce((sum, row) => sum + row.calls, 0), 2)
   assert.equal(host.observations.releases, 5)
 })
 

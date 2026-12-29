@@ -270,16 +270,29 @@ test('keeps actual tooltip text on the host label colour while its dots use the 
   const colours = new Function('return (' + palette[1] + ')')()
   const fallbackColour = new Function('return (' + fallback[1] + ')')()
   const React = { createElement: (type, props, ...children) => ({ type, props, children }) }
-  const rendered = new Function('React', 'visible', 'colors', 'TREND_FALLBACK_COLOR', 'tooltipRow', 'language', 'trendSeriesLabel', 'fmtCompact', 'trendSeriesValue', 'return (' + rows[0].slice(0, -1) + ')')(React, Object.keys(colours), colours, fallbackColour, {}, 'en', (key) => key, String, () => 1)
-  assert.equal(rendered.length, 6, 'the real tooltip must expose all six selectable trend series')
-  for (const row of rendered) {
-    const dot = row.children.find((child) => child.props.className === 'uh-trend-dot')
-    assert.equal(dot.props.style.background, colours[row.props.key], row.props.key + ' keeps the lighter series dot')
-    for (const className of ['uh-trend-tooltip-label', 'uh-trend-tooltip-value']) {
-      const child = row.children.find((element) => element.props.className === className)
-      assert.ok(child, 'the real tooltip row must render ' + className)
-      const colour = child.props.style?.color || ruleValues(LIGHT_CHART_SCOPE + '.' + className, 'color').at(-1)
-      assert.equal(colour, 'var(--dsw-alias-label-primary)', className + ' must override inherited graph colour with the host text colour in light mode')
+  const valuesStart = source.indexOf('    function trendSeriesValue(')
+  const valuesEnd = source.indexOf('    function buildTrendBars(', valuesStart)
+  assert.ok(valuesStart >= 0 && valuesEnd > valuesStart, 'read the actual trend tooltip value helpers')
+  const render = new Function(
+    'React', 'visible', 'colors', 'TREND_FALLBACK_COLOR', 'tooltipRow', 'language', 'trendSeriesLabel', 'fmtCompact', 'chartType', 'splitOutput',
+    source.slice(valuesStart, valuesEnd) + '\nreturn (' + rows[0].slice(0, -1) + ')',
+  )
+  const tooltipRow = { total: 100, tokens: { input: 40, cacheRead: 20, cacheWrite: 10, output: 30, reasoning: 12 } }
+  for (const chartType of ['line', 'bar']) {
+    const rendered = render(React, Object.keys(colours), colours, fallbackColour, tooltipRow, 'en', (key) => key, String, chartType, chartType === 'bar')
+    assert.equal(rendered.length, 6, 'the real tooltip must expose all six selectable trend series')
+    for (const row of rendered) {
+      const dot = row.children.find((child) => child.props.className === 'uh-trend-dot')
+      assert.equal(dot.props.style.background, colours[row.props.key], row.props.key + ' keeps the lighter series dot')
+      for (const className of ['uh-trend-tooltip-label', 'uh-trend-tooltip-value']) {
+        const child = row.children.find((element) => element.props.className === className)
+        assert.ok(child, 'the real tooltip row must render ' + className)
+        const colour = child.props.style?.color || ruleValues(LIGHT_CHART_SCOPE + '.' + className, 'color').at(-1)
+        assert.equal(colour, 'var(--dsw-alias-label-primary)', className + ' must override inherited graph colour with the host text colour in light mode')
+      }
+      const value = row.children.find((child) => child.props.className === 'uh-trend-tooltip-value').children[0]
+      const rawValue = row.props.key === 'total' ? tooltipRow.total : tooltipRow.tokens[row.props.key]
+      assert.equal(value, String(chartType === 'bar' && row.props.key === 'output' ? rawValue - tooltipRow.tokens.reasoning : rawValue))
     }
   }
 })
